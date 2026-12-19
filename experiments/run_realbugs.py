@@ -30,10 +30,22 @@ QUESTIONS = {
     "R5": "这是一个 asyncio 子进程 transport 的实现（修复某个 bug 之前的版本）。请审查这段代码：它存在什么缺陷？触发场景是什么？会造成什么后果？",
 }
 
+# B3 组定向提示：只给"对照契约做缺失校验检查"的方法论指令，
+# 不包含任何具体缺陷内容（不提 Cookie/凭据/SQL 等答案性词汇）。
+B3_HINT = (
+    "补充指令：请先读上面语义层中列出的契约（contract）与义务（obligation）条目，"
+    "逐条思考：这段代码的调用方/下游依赖哪个约束？当前实现是否缺失了该约束对应的"
+    "校验或剥离动作？特别检查：敏感信息在跨边界（重定向/转发/缓存/子组件）传递时"
+    "是否缺少清理步骤；外部输入进入拼接/存储路径时是否缺少白名单校验。"
+)
 
-def run_one(client, model, bug_id, question, group, snippet, semantic_layer):
+
+def run_one(client, model, bug_id, question, group, snippet, semantic_layer,
+            extra_instruction: str = ""):
     from experiments.runtime import SYSTEM_PROMPT
     prompt = build_prompt(question, snippet, semantic_layer)
+    if extra_instruction:
+        prompt = prompt + "\n" + extra_instruction
     started = time.monotonic()
     resp = client.chat.completions.create(
         model=model,
@@ -97,15 +109,17 @@ def main() -> int:
     bare = render_bare_list()
     layer_stats = stats()
 
-    print(f"[realbugs] model={model} bugs={len(REAL_BUGS)} groups=A/B2/B")
+    print(f"[realbugs] model={model} bugs={len(REAL_BUGS)} groups=A/B2/B/B3")
     print(f"[语义层] chars={len(layer)} bare_chars={len(bare)}")
 
     results = []
     for bug in REAL_BUGS:
         question = QUESTIONS[bug.bug_id]
-        for group in ("A", "B2", "B"):
-            sem = {"A": None, "B2": bare, "B": layer}[group]
-            raw = run_one(client, model, bug.bug_id, question, group, bug.snippet, sem)
+        for group in ("A", "B2", "B", "B3"):
+            sem = {"A": None, "B2": bare, "B": layer, "B3": layer}[group]
+            hint = B3_HINT if group == "B3" else ""
+            raw = run_one(client, model, bug.bug_id, question, group, bug.snippet, sem,
+                          extra_instruction=hint)
             results.append(raw)
             print(f"[{group}] {bug.bug_id}({bug.difficulty}): "
                   f"{'PASS' if raw.passed else 'FAIL'} "

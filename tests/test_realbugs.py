@@ -62,3 +62,11 @@ def test_get_bug_unknown():
     import pytest
     with pytest.raises(KeyError):
         get_bug("R99")
+
+
+def test_b3_hint_has_no_answer_leak():
+    """B3 定向提示只能是方法论指令，不得含任何具体缺陷内容。"""
+    from experiments.run_realbugs import B3_HINT
+    for forbidden in ("cookie", "authorization", "凭据泄露", "sql 注入", "sql注入",
+                      "内存", "竞态", "bomb", "重试", "隧道"):
+        assert forbidden not in B3_HINT.lower(), forbidden
