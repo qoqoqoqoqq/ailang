@@ -25,7 +25,7 @@ from experiments.runtime import (
     run_one,
     save_results,
 )
-from experiments.semantic_layer import render_compact, stats
+from experiments.semantic_layer import render_bare_list, render_compact, stats
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS_PATH = Path(__file__).resolve().parent / "tasks_v2.json"
@@ -79,20 +79,21 @@ def main() -> int:
     tasks = json.loads(TASKS_PATH.read_text(encoding="utf-8"))["tasks"]
     snippets = load_source_snippets()
     layer = render_compact()
+    bare = render_bare_list()
     layer_stats = stats()
 
-    print(f"[实验] model={model} tasks={len(tasks)} groups=A/B")
+    print(f"[实验] model={model} tasks={len(tasks)} groups=A/B2/B")
     print(f"[语义层] functions={layer_stats.function_count} deps={layer_stats.dependency_count} "
           f"contracts={layer_stats.contract_count} obligations={layer_stats.obligation_count} "
-          f"chars={len(layer)}")
+          f"chars={len(layer)} bare_chars={len(bare)}")
 
     results = []
     for task in tasks:
         task_id = task["id"]
         question = task["question"]
         snippet = snippets[task_id]
-        for group in ("A", "B"):
-            sem = None if group == "A" else layer
+        for group in ("A", "B2", "B"):
+            sem = {"A": None, "B2": bare, "B": layer}[group]
             raw = run_one(client, model, task_id, question, group, snippet, sem)
             results.append(raw)
             print(f"[{group}] {task_id}: {'PASS' if raw.passed else 'FAIL'} "
@@ -107,6 +108,7 @@ def main() -> int:
             "contract_count": layer_stats.contract_count,
             "obligation_count": layer_stats.obligation_count,
             "compact_chars": len(layer),
+            "bare_chars": len(bare),
         },
     )
     summary = compare_groups([r.to_record() for r in results])

@@ -224,3 +224,14 @@ def stats() -> LayerStats:
         contract_count=len(_CONTRACTS),
         obligation_count=sum(len(c.obligations) for c in _CONTRACTS),
     )
+
+
+def render_bare_list() -> str:
+    """B2 组（隔离实验）用的裸函数名清单：与完整语义层**完全相同的符号集**，
+    但去掉描述、effect、依赖、契约、视图——只剩名字。
+
+    用途：区分"导航效应"（知道有哪些符号可查）与"语义机制效应"
+    （契约/依赖/视图带来的额外信息）。B2−A = 导航效应；B−B2 = 语义机制效应。
+    """
+    names = [name for name, _p, _e, _d in _SIGNATURES]
+    return "[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n" + "\n".join(names)

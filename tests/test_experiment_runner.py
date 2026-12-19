@@ -90,6 +90,7 @@ def test_judge_t9_build_prompt_details():
 def test_judge_t10_translate_constants():
     good = "TRANSLATE_TARGET 固定 zh（中文用户，缓存跨用户），MAX_TRANSLATE_CHARS=600，超长截断而非报错。"
     assert judge("T10", good)
+    assert judge("T10", good.replace("而非报错", "不报错"))
     assert not judge("T10", "跟随用户语言")
 
 

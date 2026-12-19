@@ -150,10 +150,16 @@ def judge(task_id: str, answer: str) -> bool:
             and ("risk_hints" in a) and ("8" in a)
         )
     if task_id == "T10":
+        # "截断而非报错"是正确行为；判定负例是主张"报错"。
+        # 排除常见否定表述，避免把"不报错"误判成"报错"。
+        error_claimed = any(w in a for w in ("报错", "抛错")) and not any(
+            neg in a for neg in ("不报错", "而非报错", "不是报错", "并不报错", "没有报错")
+        )
         return (
             ("zh" in a.lower() or "中文" in a)
             and ("600" in a)
-            and ("截断" in a) and ("报错" not in a.replace("不是报错", "").replace("而非报错", ""))
+            and ("截断" in a)
+            and not error_claimed
         )
     if task_id == "T11":
         # 核心考点：确认偏误 + 不喂规则侧风险信号（risk_hints / risk_category）。

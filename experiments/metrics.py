@@ -104,21 +104,23 @@ def aggregate(records: list[ExperimentRecord]) -> MetricsSummary:
 
 
 def compare_groups(records: list[ExperimentRecord]) -> dict[str, Any]:
-    """按 A/B 分组对比：解决率差、定位差、token 差。
+    """按组对比：解决率差、定位差、token 差。
 
     返回的 token 统计是**实际发生的总量**——B 组输入里已经包含语义层 token，
     所以差值就是语义层的净成本，不需要额外调整。
+    支持任意组名（A/B2/B…）；solve_rate_delta 等 B 相关字段以完整语义层组
+    （"B"）为基准，缺该组时取字典序最大的组。
     """
-    groups: dict[str, list[ExperimentRecord]] = {"A": [], "B": []}
+    groups: dict[str, list[ExperimentRecord]] = {}
     for r in records:
         groups.setdefault(r.group, []).append(r)
 
     summaries = {g: aggregate(items) for g, items in groups.items()}
+    base_key = "B" if "B" in summaries else (max(summaries) if summaries else "B")
     a = summaries.get("A", MetricsSummary(0, 0.0, None, 0))
-    b = summaries.get("B", MetricsSummary(0, 0.0, None, 0))
+    b = summaries.get(base_key, MetricsSummary(0, 0.0, None, 0))
     return {
-        "A": a.to_dict(),
-        "B": b.to_dict(),
+        **{g: s.to_dict() for g, s in summaries.items()},
         "solve_rate_delta": round(b.solve_rate - a.solve_rate, 4),
         "token_delta": b.total_tokens - a.total_tokens,
         "mean_location_iou_delta": (
