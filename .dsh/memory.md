@@ -35,17 +35,6 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 - 安全约束：该 key 曾在对话中贴出，试用后须到控制台轮换；代码只读环境变量、不打印完整 key。 @2026-12-19
 - 实验主体=`C:\gotmp\tg-search`（Telegram 搜索引擎，108 测试文件）；AI 链路在 `app/services/phone_ai.py`（云兜底 `_call_cloud` + `_fallback_or_raise`）与 `ai_review.py`。5 个任务已定稿（见 `experiments/tasks.json`）。 @2026-12-19
 
-## 隔离实验（2026-12-19）
-- 设计：三组 A（无辅助）/B2（裸符号清单 600 字符≈200 token）/B（完整语义层 3241 字符），归因 B2−A=导航效应、B−B2=语义机制效应。runner 支持 groups=A/B2/B；`render_bare_list` 与完整层共享同一符号集。 @2026-12-19
-- 结果（2 模型）：A 93.3%（恒败 T5）→ B2 100% → B 100%；B2 与 B 完全相同。**当前可观测收益全部来自导航效应（符号索引），契约/依赖/视图无可测增量**；deepseek 的 B2 IoU(0.8611) 甚至低于 A(0.887)。修正 T10 判定器"不报错"误判（规则已记录+单测）。 @2026-12-19
-- 结论：数据支持的定位是"自动维护的符号索引帮助 AI 探索代码库"，非"结构化语义层帮助 AI"；README 写后者会误导。机制价值需生成/修改类任务（带 bug 变体源码辨析）才可能显形；裸清单应是 tokenopt 默认起点。详见 `experiments/results/isolation-report.md`。 @2026-12-19
-
-## 真实 bug 基准 realbugs v1（2026-12-19）
-B3 组追加实验（语义层+定向提示"对照契约查缺失校验"，防泄露单测）：doubao A 5/5 / B2 4/5 / B 2/5 / B3 3/5；deepseek 全对。结论：定向提示修复局部失败（doubao R1）但领域知识缺口仍在（R2 Cookie），且 doubao B3/R5 实证负迁移——把 tg-search 语义层义务硬套到无关 asyncio 代码上产出系统性错误结论。三轮合并最终结论：语义机制在缺失型缺陷上的价值假设被否定；负向契约需语义层升级为可跨项目泛化的约束知识库才可再验证。判定器 R1 修 2 次过严（3 条可接受触发路径），94 单测，commit ca9b395。 @2026-12-19
-- 模型特性备注（用户提供）：deepseek-v4-1-flash-economy-261214 为小参数 flash 定位、靠思考补性能，编程能力达闭源旗舰末尾；实验中 thinking 已禁用，其 realbugs 全对属基座能力。语义辅助价值窗口可能在弱模型上（doubao 波动大），未直接验证。 @2026-12-19
-- 当日总结与明日目标文档：`experiments/results/day1-summary-and-tomorrow.md`。明日优先级：①扩 realbugs 到 15-20 题×2轮（出"语义辅助×模型能力"矩阵）②测"快"（探索型任务：语义索引能否减少探索轮次/累计 token——核心假设未验证的另一半）③deepseek 开 thinking 重跑 realbugs ④2×2 归纳"语义索引价值与模型能力负相关"。 @2026-12-19
-- 资源状态：火山方舟免费额度已用尽（当日 4 轮实验），API 实验暂停至次日；今日 commits：b5f0a9e/dcf113c/ca9b395。 @2026-12-19
-
 ## 模型矩阵实验 day2 晚（2026-12-19）
 - 可用 7 模型探测确认；deepseek economy 与标准版**同权重**（官方），后续不必双测；画像题（tasks_profile.py 10 题）5 模型全满分无区分度，弃用为正式基准但代码保留。 @2026-12-19
 - 模型定位（外部调研）：deepseek-v4-1-flash-261214=552B MoE 短任务强/长视野弱；glm-5-4=Loop Transformer 旗舰编码 71；doubao-lite=无独立评测能力未知。详见 `experiments/results/day2-model-matrix-report.md`。 @2026-12-19
@@ -54,3 +43,10 @@ B3 组追加实验（语义层+定向提示"对照契约查缺失校验"，防�
 - deepseek-261214 realbugs 全对（关 thinking 也全对），开 thinking 反而 B 组掉 1 题、token ×4.5——全对是基座能力，**生产配置应关 thinking**；该模型基座过强不适合做语义实验载体，首选 glm/doubao。 @2026-12-19
 - 工具：run_realbugs.py 加 --groups/--thinking；新增 run_explore.py + explore_tasks.py + 24 个判定器单测；全量 118 passed；commit 含 day2 报告。 @2026-12-19
 - 下一步：explore 扩 8-10 题×2 轮固化 B>B2；glm 上验证 B3「缺失型缺陷+强模型」组合；测"快"（多轮 agent 探索轮次）。 @2026-12-19
+
+## realbugs2 混淆重建基准（2026-12-20 凌晨）
+- 按用户要求避开 Linux 内核（上下文重）；选 5 个单函数自洽权威漏洞（curl×2/libssh2/sqlite/openssl）做**标识符混淆重建**防背题，判定只看机制不看 CVE 名；防背题/防泄露 9 单测。 @2026-12-20
+- 结果（重判 N2 词表后）：ds-261214 A4/B2 5/B5/B3 5（B2 最佳性价比 6671tok）；glm A4/B2 4/B5/B3 4（N4 恒败）；doubao 2-3/5 垫底。完整报告 `experiments/results/realbugs2-report.md`。 @2026-12-20
+- 关键发现：①混淆重建有效——ds 在 v1（原版）全对但本轮 N4 恒败，v1 高分含记忆成分；②缺失型缺陷任务上裸清单再次≥完整层；③N4（UTF-8 截断越界读）是优秀区分题：3 模型 12 组 9 败，失败模式=找到瑕疵但没识别最严重安全后果；④B3 无增量（day1 的 B3 修复 R5 未复现）；⑤doubao 连导航收益都不稳定，「弱模型窗口」假设继续无证据。 @2026-12-20
+- 累计 realbugs 10 题结论定型：缺失型任务裸清单最优，语义层稳定收益仅在探索/盲定位（explore-v1 0%→75%→100%）。模型分层：ds-261214≈glm>doubao。 @2026-12-20
+- 待办：explore-v1 扩 8-10 题×2 轮固化 B>B2；「多瑕疵选最严重」题型（N4 型）值得扩做；测"快"（多轮 agent 探索）仍是未验证的另一半。 @2026-12-20

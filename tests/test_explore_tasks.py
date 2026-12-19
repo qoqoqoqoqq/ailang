@@ -10,11 +10,23 @@ POSITIVE = {
     "E2": "配额耗尽抛 CloudAiBudgetExhausted，继承 PhoneAiRateLimited。_fallback_or_raise 里 429 限流异常会阻止兜底。",
     "E3": "清洗用 _scrub，翻译响应由 _parse_translation 解析，输入长度受 MAX_TRANSLATE_CHARS 限制。",
     "E4": "调用链：classify_risky -> build_prompt -> _fallback_or_raise -> parse_decision。",
+    "E5": "审核缓存键由 make_key('review', build_prompt(item)) 构成，kind 区分端点。",
+    "E6": "映射函数是 parse_quality，垃圾广告标签对应常量 _LABEL_LOW，按 label 映射分数。",
+    "E7": "配额耗尽抛 CloudAiBudgetExhausted，继承 PhoneAiRateLimited；此时请求没发出，直接跳过。",
+    "E8": "调用链：classify_channel -> _classify_channel_uncached -> parse_channel_category -> _fallback_or_raise。",
+    "E9": "解析函数是 parse_channel_category，类别受 _CHANNEL_CATEGORIES 白名单约束，category 先 upper 转换再比对。",
+    "E10": "缓存命中返回前 parse_decision 校验仍执行；classify_review 缓存内容损坏则当未命中重新真调。",
 }
 
 NEGATIVE = {
     "E1": "缓存直接返回，没有键生成。",  # 缺符号
     "E2": "抛 SomeError，继承自 Exception，没有兜底机制。",  # 缺符号
+    "E5": "缓存键由 hash(title) 生成，没有 kind。",  # 缺符号
+    "E6": "由 parse_decision 解析映射，垃圾广告是 _CATEGORIES。",  # 缺 _LABEL_LOW
+    "E7": "抛 CloudAiBudgetExhausted，继承 PhoneAiError，请求已发出后才发现超配。",  # 缺 RateLimited + 发出论断
+    "E8": "调用链：classify_channel -> parse_channel_category -> build_prompt。",  # 缺关键符号
+    "E9": "解析函数是 parse_decision，类别受 _DECISIONS 约束，直接原样比对。",  # 缺 upper
+    "E10": "缓存命中直接返回，不做任何校验。",  # 缺符号与机制
 }
 
 

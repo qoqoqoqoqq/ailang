@@ -31,6 +31,7 @@ def main() -> int:
     parser.add_argument("--model", default="", help="覆盖 .env 的 ARK_MODEL")
     parser.add_argument("--label", default="explore", help="结果文件名标签")
     parser.add_argument("--thinking", default="disabled", choices=("disabled", "enabled"))
+    parser.add_argument("--rounds", type=int, default=1, help="重复轮数（轮与轮回答可区分）")
     args = parser.parse_args()
 
     client, model = make_client()
@@ -39,7 +40,7 @@ def main() -> int:
 
     layer = render_compact()
     bare = render_bare_list()
-    print(f"[explore] model={model} tasks={len(EXPLORE_TASKS)} groups=A/B2/B")
+    print(f"[explore] model={model} tasks={len(EXPLORE_TASKS)} rounds={args.rounds} groups=A/B2/B")
 
     @dataclass
     class _Raw:
@@ -68,46 +69,49 @@ def main() -> int:
             }
 
     results: list[_Raw] = []
-    for task in EXPLORE_TASKS:
-        for group in ("A", "B2", "B"):
-            sem = {"A": None, "B2": bare, "B": layer}[group]
-            prefix = {
-                "A": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。",
-                "B2": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n" + bare,
-                "B": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer,
-            }[group]
-            prompt = f"{prefix}\n\n问题：{task.question}"
-            started = time.monotonic()
-            try:
-                resp = client.chat.completions.create(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": prompt},
-                    ],
-                    temperature=0,
-                    extra_body={"thinking": {"type": args.thinking}},
-                )
-                answer = resp.choices[0].message.content or ""
-                usage = resp.usage
-            except Exception as e:
-                answer = f"[API ERROR] {e!r}"
-                usage = None
-            latency = time.monotonic() - started
-            passed, checks = judge_explore(task.task_id, answer)
-            results.append(_Raw(
-                task_id=task.task_id, group=group, model=model, answer=answer,
-                passed=passed,
-                input_tokens=usage.prompt_tokens if usage else 0,
-                output_tokens=usage.completion_tokens if usage else 0,
-                latency_sec=latency, prompt=prompt,
-            ))
-            print(f"[{group}] {task.task_id}: {'PASS' if passed else 'FAIL'} {checks}")
+    for rnd in range(1, args.rounds + 1):
+        for task in EXPLORE_TASKS:
+            for group in ("A", "B2", "B"):
+                sem = {"A": None, "B2": bare, "B": layer}[group]
+                prefix = {
+                    "A": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。",
+                    "B2": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n" + bare,
+                    "B": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer,
+                }[group]
+                prompt = f"{prefix}\n\n问题：{task.question}"
+                started = time.monotonic()
+                try:
+                    resp = client.chat.completions.create(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        temperature=0,
+                        extra_body={"thinking": {"type": args.thinking}},
+                    )
+                    answer = resp.choices[0].message.content or ""
+                    usage = resp.usage
+                except Exception as e:
+                    answer = f"[API ERROR] {e!r}"
+                    usage = None
+                latency = time.monotonic() - started
+                passed, checks = judge_explore(task.task_id, answer)
+                results.append(_Raw(
+                    task_id=task.task_id, group=group, model=model, answer=answer,
+                    passed=passed,
+                    input_tokens=usage.prompt_tokens if usage else 0,
+                    output_tokens=usage.completion_tokens if usage else 0,
+                    latency_sec=latency, prompt=prompt,
+                ))
+                print(f"[r{rnd}][{group}] {task.task_id}: "
+                      f"{'PASS' if passed else 'FAIL'} {checks}")
 
     from experiments.runtime import save_results
     path = save_results(results, args.label, layer_stats={
         "compact_chars": len(layer), "bare_chars": len(bare),
         "task_set": "explore-v1", "thinking": args.thinking,
+        "rounds": args.rounds,
     })
     summary = compare_groups([r.to_record() for r in results])
     print(f"[汇总] {json.dumps(summary, ensure_ascii=False, indent=2)}")

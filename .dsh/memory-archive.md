@@ -30,3 +30,18 @@
 - `experiments/`：指标模块 `metrics.py`（解决率/集合IoU/token统计，按 A/B 与 model 分组对比）、`tasks.json`（5 个实验任务定稿，标准答案来自 tg-search 源码只读分析）、`check_tasks.py`（清单自检）、`smoke_ark.py` / `probe_models.py`（API 冒烟）。`pyproject.toml` 的 pythonpath 已含 ".", `tests/test_experiments.py` 5 个测试全绿；全量 60 passed。 @2026-12-19
 - 5 个任务要点：T1 云端兜底 `_call_cloud`/`_fallback_or_raise`（429 不兜底）；T2 `RiskyDecision` 四字段与 `parse_decision` 校验；T3 陷阱题=`translate_text` 空输入抛错不是返回空串；T4 `classify_channel` 缓存命中仍严格校验、非法则重请求写回；T5 5 个能力→parser 配对（risk/review→parse_decision, channel→parse_channel_category, translate→_parse_translation, quality→parse_quality）。 @2026-12-19
 
+## archived 2026-12-20 00:13
+
+## 隔离实验（2026-12-19）
+- 设计：三组 A（无辅助）/B2（裸符号清单 600 字符≈200 token）/B（完整语义层 3241 字符），归因 B2−A=导航效应、B−B2=语义机制效应。runner 支持 groups=A/B2/B；`render_bare_list` 与完整层共享同一符号集。 @2026-12-19
+- 结果（2 模型）：A 93.3%（恒败 T5）→ B2 100% → B 100%；B2 与 B 完全相同。**当前可观测收益全部来自导航效应（符号索引），契约/依赖/视图无可测增量**；deepseek 的 B2 IoU(0.8611) 甚至低于 A(0.887)。修正 T10 判定器"不报错"误判（规则已记录+单测）。 @2026-12-19
+- 结论：数据支持的定位是"自动维护的符号索引帮助 AI 探索代码库"，非"结构化语义层帮助 AI"；README 写后者会误导。机制价值需生成/修改类任务（带 bug 变体源码辨析）才可能显形；裸清单应是 tokenopt 默认起点。详见 `experiments/results/isolation-report.md`。 @2026-12-19
+
+## archived 2026-12-20 00:13
+
+## 真实 bug 基准 realbugs v1（2026-12-19）
+B3 组追加实验（语义层+定向提示"对照契约查缺失校验"，防泄露单测）：doubao A 5/5 / B2 4/5 / B 2/5 / B3 3/5；deepseek 全对。结论：定向提示修复局部失败（doubao R1）但领域知识缺口仍在（R2 Cookie），且 doubao B3/R5 实证负迁移——把 tg-search 语义层义务硬套到无关 asyncio 代码上产出系统性错误结论。三轮合并最终结论：语义机制在缺失型缺陷上的价值假设被否定；负向契约需语义层升级为可跨项目泛化的约束知识库才可再验证。判定器 R1 修 2 次过严（3 条可接受触发路径），94 单测，commit ca9b395。 @2026-12-19
+- 模型特性备注（用户提供）：deepseek-v4-1-flash-economy-261214 为小参数 flash 定位、靠思考补性能，编程能力达闭源旗舰末尾；实验中 thinking 已禁用，其 realbugs 全对属基座能力。语义辅助价值窗口可能在弱模型上（doubao 波动大），未直接验证。 @2026-12-19
+- 当日总结与明日目标文档：`experiments/results/day1-summary-and-tomorrow.md`。明日优先级：①扩 realbugs 到 15-20 题×2轮（出"语义辅助×模型能力"矩阵）②测"快"（探索型任务：语义索引能否减少探索轮次/累计 token——核心假设未验证的另一半）③deepseek 开 thinking 重跑 realbugs ④2×2 归纳"语义索引价值与模型能力负相关"。 @2026-12-19
+- 资源状态：火山方舟免费额度已用尽（当日 4 轮实验），API 实验暂停至次日；今日 commits：b5f0a9e/dcf113c/ca9b395。 @2026-12-19
+

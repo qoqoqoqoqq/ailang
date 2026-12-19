@@ -69,6 +69,80 @@ EXPLORE_TASKS: list[ExploreTask] = [
             ("入口", "调用链", "顺序", "链路"),
         ),
     ),
+    ExploreTask(
+        task_id="E5",
+        question=(
+            "合规审核结果做了缓存。请回答：审核的缓存键由哪个函数、用哪些部分构成？"
+            "（提示：键里有一个用来区分不同端点的 kind 标识。）简要说明机制。"
+        ),
+        must_symbols=("make_key", "build_prompt"),
+        must_groups=(
+            ("review", "审核"),
+            ("缓存", "key", "键", "指纹"),
+        ),
+    ),
+    ExploreTask(
+        task_id="E6",
+        question=(
+            "低质检测把网关的二分类结果映射成质量建议。请回答：负责解析与映射的函数是哪个？"
+            "「垃圾广告」标签对应哪个常量？简要说明机制。"
+        ),
+        must_symbols=("parse_quality", "_LABEL_LOW"),
+        must_groups=(
+            ("垃圾广告", "label", "标签"),
+            ("映射", "score", "质量", "low_quality"),
+        ),
+    ),
+    ExploreTask(
+        task_id="E7",
+        question=(
+            "云端兜底调用在真正发 HTTP 请求之前有一个配额动作。请回答："
+            "配额耗尽时抛的是什么异常？它继承自哪个异常？此时请求发出去了吗？简要说明机制。"
+        ),
+        must_symbols=("CloudAiBudgetExhausted",),
+        must_groups=(
+            ("配额", "budget", "claim", "小时"),
+            ("RateLimited", "限流", "继承"),
+            ("没发", "不发", "未发", "没有发出", "不会发出", "请求不会", "没有。", "跳过", "拦截"),
+        ),
+    ),
+    ExploreTask(
+        task_id="E8",
+        question=(
+            "频道主题分类的完整调用链是什么？从带缓存的公开入口、到实际发请求的函数、"
+            "再到解析与兜底，按顺序列出涉及的函数名。"
+        ),
+        must_symbols=("classify_channel", "_classify_channel_uncached",
+                      "parse_channel_category", "_fallback_or_raise"),
+        must_groups=(
+            ("入口", "调用链", "顺序", "链路"),
+        ),
+    ),
+    ExploreTask(
+        task_id="E9",
+        question=(
+            "频道分类的模型输出有严格校验。请回答：解析函数是哪个？"
+            "合法类别受哪个常量集合约束？类别大小写是怎么处理的？简要说明机制。"
+        ),
+        must_symbols=("parse_channel_category", "_CHANNEL_CATEGORIES"),
+        must_groups=(
+            ("白名单", "类别", "常量"),
+            ("upper", "大写", "转换"),
+        ),
+    ),
+    ExploreTask(
+        task_id="E10",
+        question=(
+            "合规审核缓存命中后返回之前，解析校验步骤是否仍然执行？"
+            "由哪个函数执行校验？缓存内容损坏时会被怎么处理？简要说明机制。"
+        ),
+        must_symbols=("parse_decision", "classify_review"),
+        must_groups=(
+            ("缓存", "命中"),
+            ("校验", "parse", "解析"),
+            ("未命中", "重新", "丢弃", "忽略", "当未命中", "重新真调"),
+        ),
+    ),
 ]
 
 
