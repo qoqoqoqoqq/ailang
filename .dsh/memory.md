@@ -65,6 +65,7 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 - 测试全量 86 passed（新增 9 个 V1-V6 判定/防泄露测试）；已 commit b5f0a9e。 @2026-12-19
 
 ## 真实 bug 基准 realbugs v1（2026-12-19）
-- 用户要求从网络抓真实项目 bug 测推理价值。基准=5 个开源历史 CVE/修复 commit 的修复前代码（`experiments/realbugs.py`）：R1 requests Proxy-Authorization 泄露(hard)、R2 urllib3 Cookie 重定向泄露(hard)、R3 django 别名 SQL 注入(hard)、R4 Pillow GIF 内存放大(medium)、R5 asyncio pipe 竞态(expert)；runner=`run_realbugs.py`。 @2026-12-19
-- 结果：doubao A 4/5 / B2 3/5 / B 3/5（R2 跨模型一致 miss，天花板被打破）；deepseek 全对。复核后语义层无正收益——缺失型缺陷（代码没有某校验）与"描述存在契约"的语义层形态不匹配，B 组多 1100 token 上下文甚至轻微分散注意力。 @2026-12-19
-- 关键洞察：语义层要在此类任务产生价值需编码"应存在而缺失"的负向契约，超出当前从源码客观提炼的范围；下一步可试 B3 组（语义层+定向提示）。判定器 R1 修 2 次过严（3 条可接受触发路径），7 单测，commit dcf113c。 @2026-12-19
+B3 组追加实验（语义层+定向提示"对照契约查缺失校验"，防泄露单测）：doubao A 5/5 / B2 4/5 / B 2/5 / B3 3/5；deepseek 全对。结论：定向提示修复局部失败（doubao R1）但领域知识缺口仍在（R2 Cookie），且 doubao B3/R5 实证负迁移——把 tg-search 语义层义务硬套到无关 asyncio 代码上产出系统性错误结论。三轮合并最终结论：语义机制在缺失型缺陷上的价值假设被否定；负向契约需语义层升级为可跨项目泛化的约束知识库才可再验证。判定器 R1 修 2 次过严（3 条可接受触发路径），94 单测，commit ca9b395。 @2026-12-19
+- 模型特性备注（用户提供）：deepseek-v4-1-flash-economy-261214 为小参数 flash 定位、靠思考补性能，编程能力达闭源旗舰末尾；实验中 thinking 已禁用，其 realbugs 全对属基座能力。语义辅助价值窗口可能在弱模型上（doubao 波动大），未直接验证。 @2026-12-19
+- 当日总结与明日目标文档：`experiments/results/day1-summary-and-tomorrow.md`。明日优先级：①扩 realbugs 到 15-20 题×2轮（出"语义辅助×模型能力"矩阵）②测"快"（探索型任务：语义索引能否减少探索轮次/累计 token——核心假设未验证的另一半）③deepseek 开 thinking 重跑 realbugs ④2×2 归纳"语义索引价值与模型能力负相关"。 @2026-12-19
+- 资源状态：火山方舟免费额度已用尽（当日 4 轮实验），API 实验暂停至次日；今日 commits：b5f0a9e/dcf113c/ca9b395。 @2026-12-19
