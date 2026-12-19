@@ -28,7 +28,7 @@ class IRFunction:
     name: str
     params: list[str] = field(default_factory=list)
     effects: list[str] = field(default_factory=list)
-    origin: str = ""
+    origin: str = ""  # 来源定位（如 "phone_ai.py"），仅语义层元数据，不参与执行
 
     def __post_init__(self) -> None:
         # 冻结 dataclass 内部用 object.__setattr__ 保证可变字段也稳定

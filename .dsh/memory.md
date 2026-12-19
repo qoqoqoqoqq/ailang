@@ -16,7 +16,7 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 | `tests/` | 60 个 pytest 测试（含 test_trust.py / test_spec_revisions.py / test_p1_trust_integration.py / test_experiments.py），覆盖全部 12 模块 + 实验指标 |
 
 - 全部 12 个功能模块已实现（新增 P0-5 trust），60 测试全绿 @2026-12-19
-- 下一步: 用项目所有者提供的 1 个 AI 开发小项目做 MVP 验证（核心假设=AI 维护的语义层让 agent 更快/更准，必须 A/B 实验验证、换模型重测）；宿主 adapter 挂载；审核 UI。实验主体=所有者手头项目，不自行造小项目。阻塞已解除：豆包模型已开通，冒烟通过，进入实验执行阶段。 @2026-12-19
+- 下一步: 用项目所有者提供的 1 个 AI 开发小项目做 MVP 验证（核心假设=AI 维护的语义层让 agent 更快/更准，必须 A/B 实验验证、换模型重测）；宿主 adapter 挂载；审核 UI。实验主体=所有者手头项目，不自行造小项目。阻塞已解除：豆包模型已开通，冒烟通过，第一轮 A/B 实验已跑完（弱正向信号，样本不足）。 @2026-12-19
 - 阻塞: 无（豆包模型已开通并冒烟通过，下一步=跑 MVP A/B 实验） @2026-12-19
 
 ## 约定与坑
@@ -38,3 +38,10 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 ## 评测脚手架（2026-12-19）
 - `experiments/`：指标模块 `metrics.py`（解决率/集合IoU/token统计，按 A/B 与 model 分组对比）、`tasks.json`（5 个实验任务定稿，标准答案来自 tg-search 源码只读分析）、`check_tasks.py`（清单自检）、`smoke_ark.py` / `probe_models.py`（API 冒烟）。`pyproject.toml` 的 pythonpath 已含 ".", `tests/test_experiments.py` 5 个测试全绿；全量 60 passed。 @2026-12-19
 - 5 个任务要点：T1 云端兜底 `_call_cloud`/`_fallback_or_raise`（429 不兜底）；T2 `RiskyDecision` 四字段与 `parse_decision` 校验；T3 陷阱题=`translate_text` 空输入抛错不是返回空串；T4 `classify_channel` 缓存命中仍严格校验、非法则重请求写回；T5 5 个能力→parser 配对（risk/review→parse_decision, channel→parse_channel_category, translate→_parse_translation, quality→parse_quality）。 @2026-12-19
+
+## 第一轮 A/B 实验（2026-12-19）
+- 结果：两轮独立运行（doubao-seed-2-1-lite-260915，temperature=0）判定器修正后一致：A 解决率 0.80 / B 1.00，定位 IoU A 0.8611 / B 0.8833，B 多耗 ~3400 token（语义层 2108 字符≈690 token/任务）。唯一稳定差异=T5（5 能力→parser 配对），A 漏 `_parse_translation`，B 答对。 @2026-12-19
+- 结论强度：弱正向信号，不足以验证核心假设。局限=5 任务/1 模型/2 轮、语义层含功能视图软提示（导航价值 vs 语义机制未隔离）、判定器为字符串规则（已修正 4 次误判）、未换模型重测、单项目。详见 `experiments/results/round1-report.md`。 @2026-12-19
+- 实验代码：`experiments/run_round.py`（A/B runner，源码片段两组一致，唯一变量=语义层）、`experiments/semantic_layer.py`（由 ailang IR/契约/查询/任务视图/tokenopt 承载，刻意不写任务答案、不按 T1/T5 编号切片）、`experiments/runtime.py`（固化判定器+脱敏落盘）、`experiments/rejudge.py`（对原回答重判，不重打 API）；`tests/test_experiment_runner.py` 7 测试防答案泄露与判定误判。全量 67 passed。 @2026-12-19
+- 安全：结果 JSON 只含源码节选与模型回答，实测真实 key 串零命中；`.env` 保持 git 忽略。用户要求"注意输出到上线"，所有产物按可开源标准脱敏。 @2026-12-19
+- 下一步：换第二个模型重测（当前账号只开通 lite）、隔离实验（裸函数清单 vs 完整语义层）、扩任务到 15-20 个、扩到第二个项目。 @2026-12-19

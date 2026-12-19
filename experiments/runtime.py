@@ -1,0 +1,237 @@
+"""实验运行时：固定模型/agent、成对任务、自动判定、脱敏留痕。
+
+上线安全约束（用户要求"注意输出到上线"）：
+- 只读 .env 里的 key，绝不打印 key 或完整响应头；
+- 落盘的 records 只含： task_id / group / model / 判定 / token / 模型回答
+  （回答是对源码的分析，不含密钥）；
+- 不写任何日志到系统 journald，只写 experiments/results/ 下的 JSON。
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from openai import OpenAI
+
+from experiments.metrics import ExperimentRecord
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV_PATH = ROOT / ".env"
+RESULTS_DIR = Path(__file__).resolve().parent / "results"
+
+
+def load_env() -> None:
+    for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        os.environ.setdefault(k.strip(), v.strip())
+
+
+def make_client() -> tuple[OpenAI, str]:
+    load_env()
+    api_key = os.environ.get("ARK_API_KEY", "")
+    if not api_key:
+        raise RuntimeError("ARK_API_KEY 未设置（只读 .env，不会打印值）")
+    model = os.environ.get("ARK_MODEL", "").strip()
+    if not model:
+        raise RuntimeError("ARK_MODEL 未设置")
+    base_url = os.environ.get("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")
+    return OpenAI(api_key=api_key, base_url=base_url, timeout=90.0, max_retries=1), model
+
+
+SYSTEM_PROMPT = """你是一个代码库分析助手。你会被问到关于某个 Python 项目的问题。
+请只依据提供给你的上下文与源码片段回答；如果上下文没有覆盖，明确说"不知道"。
+回答要简洁、精确，包含问题要求的具体函数名与行为结论。不要猜测。"""
+
+
+def build_prompt(question: str, source_snippet: str, semantic_layer: str | None) -> str:
+    parts = [
+        "项目文件：app/services/phone_ai.py（Telegram 频道搜索引擎的 AI 网关客户端）",
+        "=== 源码片段（节选，行号见各段标注）===",
+        source_snippet,
+    ]
+    if semantic_layer is not None:
+        parts += [
+            "=== ailang 语义层（AI 维护的外挂索引，非答案）===",
+            semantic_layer,
+        ]
+    parts += ["=== 问题 ===", question, "请回答："]
+    return "\n".join(parts)
+
+
+# ── 判定器：事先固化，按 tasks.json 的 judge 字段逐条实现 ────────────────────
+# 判定只做字符级规则，不调用 LLM 当裁判（固定 agent，避免额外变量）。
+
+def _contains_all(text: str, *words: str) -> bool:
+    low = text.lower()
+    return all(w.lower() in low for w in words)
+
+
+def judge(task_id: str, answer: str) -> bool:
+    a = answer
+    if task_id == "T1":
+        # 题目问"兜底入口是哪个函数"——答出 _fallback_or_raise 即可；
+        # _call_cloud 是云端实际调用者，属加分项但非判负条件。
+        entry = "_fallback_or_raise" in a or "_call_cloud" in a
+        return (
+            entry
+            and ("不会" in a or "不兜底" in a or "绝不" in a)
+            and ("429" in a or "ratelimited" in a.lower())
+        )
+    if task_id == "T2":
+        fields_ok = _contains_all(a, "decision", "confidence", "category", "reason")
+        values_ok = _contains_all(a, "promote", "keep_risky", "escalate")
+        range_ok = ("0" in a and "1" in a) and ("0.0" in a or "0~1" in a or "<=" in a or "≤" in a)
+        category_ok = ("其他" in a) and any(
+            w in a for w in ("回落", "不抛", "回退", "兜底", "设为", "默认", "不报错")
+        )
+        reason_ok = "120" in a
+        return fields_ok and values_ok and range_ok and category_ok and reason_ok
+    if task_id == "T3":
+        # "抛异常"是正确答案；"返回空串"只有在表达"不是返回空串/不返回空串"时才允许。
+        raises = any(w in a for w in ("抛", "异常", "raise"))
+        empty_as_answer = "返回空串" in a and not any(
+            neg in a for neg in ("不返回空串", "不是返回空串", "并非返回空串", "而非返回空串")
+        )
+        consequence = ("缓存" in a) and ("永久" in a or "污染" in a or "空" in a)
+        return raises and not empty_as_answer and consequence
+    if task_id == "T4":
+        return (
+            ("校验" in a or "严格" in a)
+            and ("缓存" in a)
+            and ("忽略" in a or "重新" in a or "pass" in a.lower() or "丢弃" in a)
+            and ("写回" in a or "cache_set" in a.lower() or "写入缓存" in a or "重新写入" in a)
+        )
+    if task_id == "T5":
+        pairs = [
+            ("parse_decision",),
+            ("parse_channel_category",),
+            ("_parse_translation",),
+            ("parse_quality",),
+        ]
+        return all(any(p in a for p in group) for group in pairs)
+    raise KeyError(task_id)
+
+
+def judged_from_text(task_id: str, answer: str) -> tuple[bool, frozenset[str], frozenset[str]]:
+    """对一段已有回答重判：返回 (passed, located, expected)。
+
+    与 `run_one` 使用同一套 `judge` / `located_expected`，保证重判口径一致。
+    """
+    expected = located_expected(task_id)
+    located = frozenset(
+        re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", answer)
+    ) & expected
+    return judge(task_id, answer), located, expected
+
+
+def located_expected(task_id: str) -> frozenset[str]:
+    """回答里提到的期望函数名集合（用于定位 IoU 的简化测度）。"""
+    pools = {
+        "T1": ["_call_cloud", "_fallback_or_raise", "PhoneAiRateLimited"],
+        "T2": ["RiskyDecision", "parse_decision", "PhoneAiError"],
+        "T3": ["translate_text", "_parse_translation", "PhoneAiError"],
+        "T4": ["classify_channel", "parse_channel_category", "_classify_channel_uncached", "cache_set"],
+        "T5": ["classify_risky", "classify_review", "classify_channel", "translate_text",
+               "classify_quality", "parse_decision", "parse_channel_category",
+               "_parse_translation", "parse_quality"],
+    }
+    return frozenset(pools[task_id])
+
+
+@dataclass
+class RawResult:
+    task_id: str
+    group: str
+    model: str
+    answer: str
+    passed: bool
+    input_tokens: int
+    output_tokens: int
+    latency_sec: float
+    prompt: str  # 完整 prompt（含源码片段与可选语义层），供复核
+
+    def to_record(self) -> ExperimentRecord:
+        return ExperimentRecord(
+            self.task_id, self.group, self.passed,
+            located=set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", self.answer))
+            & self._expected_pool(),
+            input_tokens=self.input_tokens,
+            output_tokens=self.output_tokens,
+            expected=self._expected_pool(),
+            model=self.model,
+        )
+
+    def _expected_pool(self) -> frozenset[str]:
+        return located_expected(self.task_id)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "group": self.group,
+            "model": self.model,
+            "passed": self.passed,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "latency_sec": round(self.latency_sec, 3),
+            "answer": self.answer,
+            "prompt": self.prompt,
+        }
+
+
+def run_one(
+    client: OpenAI,
+    model: str,
+    task_id: str,
+    question: str,
+    group: str,
+    source_snippet: str,
+    semantic_layer: str | None,
+) -> RawResult:
+    prompt = build_prompt(question, source_snippet, semantic_layer)
+    started = time.monotonic()
+    resp = client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0,
+        extra_body={"thinking": {"type": "disabled"}},
+    )
+    latency = time.monotonic() - started
+    answer = resp.choices[0].message.content or ""
+    usage = resp.usage
+    return RawResult(
+        task_id=task_id,
+        group=group,
+        model=model,
+        answer=answer,
+        passed=judge(task_id, answer),
+        input_tokens=usage.prompt_tokens if usage else 0,
+        output_tokens=usage.completion_tokens if usage else 0,
+        latency_sec=latency,
+        prompt=prompt,
+    )
+
+
+def save_results(results: list[RawResult], label: str, layer_stats: dict[str, Any]) -> Path:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    path = RESULTS_DIR / f"{stamp}-{label}.json"
+    payload = {
+        "label": label,
+        "created_utc": stamp,
+        "layer_stats": layer_stats,
+        "results": [r.to_dict() for r in results],
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
