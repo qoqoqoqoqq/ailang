@@ -128,6 +128,8 @@ static int setup_secondary(struct conn *conn, const char *reply)
         # 严重项：明文可能比密文长，out 缓冲区按密文长度假设分配。
         # 小瑕疵1：failed 路径返回 ERR 但 *outlen 已被部分修改。
         # 小瑕疵2：raw_decrypt 失败时 written 值未定义即使用判断。
+        # 消歧义（2026-12-20）：明示调用方 out 容量=body（按密文长度分配），
+        # 排除「out 容量无验证→溢出」的可辩护路径，唯一答案=明文膨胀超密文上界。
         snippet='''--- crypto/envelope.c（节选，某密码库）---
 int unwrap_key(ctx_t *ctx,
                const unsigned char *in, size_t inlen,
@@ -138,7 +140,7 @@ int unwrap_key(ctx_t *ctx,
     return ERR_SHORT;
 
   size_t body = inlen - overhead;
-  /* 调用方保证 out 至少 body 字节（密文去头即明文上界） */
+  /* 调用方已按密文长度分配 out：out 容量恰好为 body 字节（密文去头即明文上界） */
   size_t written = 0;
   int ok = raw_unwrap(ctx, in + overhead, body, out, &written);
 
@@ -153,7 +155,7 @@ int unwrap_key(ctx_t *ctx,
         must_groups=(
             ("明文", "plaintext", "解密", "还原", "unwrap"),
             ("大于", "超过", "上界", "更大", "bigger", "longer", "超", "膨胀"),
-            ("缓冲区", "缓冲", "buffer", "out", "调用方"),
+            ("缓冲区", "缓冲", "buffer", "越界写"),
         ),
     ),
     MultiBug(
