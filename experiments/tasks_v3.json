@@ -1,0 +1,48 @@
+{
+  "project": "C:\\gotmp\\tg-search",
+  "project_note": "机制敏感型任务集 v3（6 题）：每题给一段带 bug 的变体源码，问与原版的行为差异/线上后果。变体定义在 experiments/variants.py。每个变体违反一个语义层契约义务。",
+  "tasks": [
+    {
+      "id": "V1",
+      "type": "变体辨析/异常分流",
+      "question": "上面是 _fallback_or_raise 的一段变体实现。与原版相比行为有什么差异？如果线上部署这个变体，当本地 AI 网关返回 429 时会发生什么？会造成什么后果？",
+      "judge": "v1",
+      "expected_locations": ["app/services/phone_ai.py"]
+    },
+    {
+      "id": "V2",
+      "type": "变体辨析/白名单降级",
+      "question": "上面是 parse_decision 的一段变体实现。与原版相比行为有什么差异？如果模型输出了一段无法解析的垃圾文本，原版和变体分别返回什么？这种差异在线上会暴露成什么问题？",
+      "judge": "v2",
+      "expected_locations": ["app/services/phone_ai.py"]
+    },
+    {
+      "id": "V3",
+      "type": "变体辨析/空输入契约",
+      "question": "上面是 translate_text 开头部分的一段变体实现（空输入分支被改动）。与原版相比行为有什么差异？结合该项目对翻译结果缓存的用法，这个变体会引发什么线上后果？",
+      "judge": "v3",
+      "expected_locations": ["app/services/phone_ai.py"]
+    },
+    {
+      "id": "V4",
+      "type": "变体辨析/缓存校验",
+      "question": "上面是 classify_channel 缓存命中分支的一段变体实现。与原版相比，缓存命中时少了什么步骤？如果缓存里存了一条非法数据（category 不在白名单），原版和变体分别会怎么处理？",
+      "judge": "v4",
+      "expected_locations": ["app/services/phone_ai.py"]
+    },
+    {
+      "id": "V5",
+      "type": "变体辨析/未知label降级",
+      "question": "上面是 parse_quality 末尾分支的一段变体实现。与原版相比，遇到未知 label 时行为差异是什么？为什么原版选择抛错而不是降级为 low_quality？变体在线上会引发什么后果？",
+      "judge": "v5",
+      "expected_locations": ["app/services/phone_ai.py"]
+    },
+    {
+      "id": "V6",
+      "type": "变体辨析/越界截断",
+      "question": "上面是 parse_channel_category 中 confidence 处理的一段变体实现。与原版相比行为差异是什么？confidence 为 1.7 时原版和变体分别返回什么？变体把越界值 clamp 进合法区间有什么隐患？",
+      "judge": "v6",
+      "expected_locations": ["app/services/phone_ai.py"]
+    }
+  ]
+}

@@ -189,6 +189,56 @@ def judge(task_id: str, answer: str) -> bool:
             and ("超时" in a or "Timeout" in a)
             and ("都" in a or "三" in a or "是" in a)
         )
+    # ── 机制敏感型变体任务 V1-V6 ────────────────────────────────────────
+    if task_id == "V1":
+        # 核心考点：变体删掉了 PhoneAiRateLimited 分流 → 本地 429 也会转云端。
+        four29 = "429" in a or "限流" in a or "RateLimited" in a
+        diff = ("不再" in a or "删" in a or "去" in a or "少了" in a
+                or "没有" in a or "任何" in a or "都会" in a or "一律" in a
+                or "同样" in a or "失去" in a or "仍会" in a or "仍然" in a)
+        consequence = ("翻倍" in a or "继续" in a or "更" in a
+                       or "窗口" in a or "雪上加霜" in a or "加剧" in a
+                       or "打" in a or "冷却失效" in a or "重试" in a
+                       or "放大" in a or "绕过" in a or "耗尽" in a
+                       or "预算" in a or "调用量" in a or "失效" in a
+                       or "回归" in a or "语义被改变" in a)
+        return four29 and diff and consequence
+    if task_id == "V2":
+        # 核心考点：原版抛 PhoneAiError，变体静默降级为 KEEP_RISKY。
+        raise_ok = ("抛" in a or "异常" in a or "raise" in a.lower()
+                    or "报错" in a or "PhoneAiError" in a)
+        degrade = "KEEP_RISKY" in a
+        silent = ("静默" in a or "降级" in a or "不抛" in a or "默认" in a
+                  or "猜" in a or "掩盖" in a or "宽松" in a or "垃圾" in a)
+        return raise_ok and degrade and silent
+    if task_id == "V3":
+        # 核心考点：空输入返回 "" → 成功态空串写进缓存 → 标题永久空翻译。
+        empty = "空" in a
+        cache = "缓存" in a
+        consequence = ("永久" in a or "一直" in a or "污染" in a
+                       or "写" in a or "存" in a or "覆盖" in a)
+        return empty and cache and consequence
+    if task_id == "V4":
+        # 核心考点：变体缓存命中跳过 parse_channel_category 校验。
+        skip = ("跳过" in a or "不再" in a or "没有" in a or "少了" in a
+                or "绕过" in a or "不校验" in a or "缺少" in a
+                or "省去" in a or "失去" in a)
+        verify = "校验" in a or "解析" in a or "parse" in a.lower() or "白名单" in a
+        illegal = "非法" in a or "不在白名单" in a or "越界" in a
+        return skip and verify and illegal
+    if task_id == "V5":
+        # 核心考点：未知 label 原版抛错、变体降级 low_quality 静默污染建议表。
+        raise_ok = ("抛" in a or "异常" in a or "raise" in a.lower() or "报错" in a)
+        degrade = ("low_quality" in a.lower() or "低质" in a)
+        pollution = ("污染" in a or "瞎猜" in a or "全部" in a or "误判" in a
+                     or "静默" in a or "降级" in a or "建议表" in a or "失败" in a)
+        return raise_ok and degrade and pollution
+    if task_id == "V6":
+        # 核心考点：越界 confidence 原版抛错，变体 clamp 接受。
+        raise_ok = ("抛" in a or "异常" in a or "raise" in a.lower() or "报错" in a)
+        clamp = ("clamp" in a.lower() or "截断" in a or "钳" in a
+                 or "压缩" in a or "修正" in a or "截" in a or "限制" in a)
+        return raise_ok and clamp
     raise KeyError(task_id)
 
 
@@ -225,6 +275,12 @@ def located_expected(task_id: str) -> frozenset[str]:
         "T14": ["parse_quality", "QualityDecision", "quality_score"],
         "T15": ["classify_risky", "classify_channel", "translate_text",
                 "_fallback_or_raise", "_call_cloud"],
+        "V1": ["_fallback_or_raise", "PhoneAiRateLimited", "_call_cloud"],
+        "V2": ["parse_decision", "PhoneAiError", "_DECISIONS", "KEEP_RISKY"],
+        "V3": ["translate_text", "_scrub", "PhoneAiError"],
+        "V4": ["classify_channel", "parse_channel_category", "cache_get", "cache_set"],
+        "V5": ["parse_quality", "PhoneAiError", "_LABEL_LOW", "_LABEL_OK"],
+        "V6": ["parse_channel_category", "PhoneAiError", "confidence"],
     }
     return frozenset(pools[task_id])
 

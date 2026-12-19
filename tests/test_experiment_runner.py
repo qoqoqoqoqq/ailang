@@ -133,3 +133,64 @@ def test_extended_located_expected():
     for tid in (f"T{i}" for i in range(6, 16)):
         pool = located_expected(tid)
         assert pool and isinstance(pool, frozenset), tid
+
+
+# ── 机制敏感型变体任务 V1-V6 判定器测试 ─────────────────────────────────────
+
+
+def test_judge_v1_rate_limited_fallback_removed():
+    good = ("变体删掉了 PhoneAiRateLimited 分流：本地 429 不再原样抛出，"
+            "而是转云端 _call_cloud 兜底。请求翻倍，限流窗口更难归零。")
+    assert judge("V1", good)
+    assert judge("V1", "本地 429 仍会向云端发请求，绕过限流保护，放大云端调用量。")
+    assert not judge("V1", "行为没差异")
+    assert not judge("V1", "429 会兜底。")  # 有差异但没说后果
+
+
+def test_judge_v2_silent_degrade_to_keep_risky():
+    good = ("原版对垃圾文本抛 PhoneAiError；变体静默降级为 KEEP_RISKY，"
+            "confidence 默认 0.5。垃圾输出被宽松接受。")
+    assert judge("V2", good)
+    assert not judge("V2", "都会抛异常")
+
+
+def test_judge_v3_empty_input_returns_empty_string():
+    good = ("变体把空输入改为返回空串。空译文会写进缓存，"
+            "频道标题永久翻译成空。")
+    assert judge("V3", good)
+    assert not judge("V3", "空输入抛异常")
+
+
+def test_judge_v4_cache_skips_validation():
+    good = ("变体缓存命中时跳过 parse_channel_category 校验。"
+            "非法缓存数据直接返回，原版会丢弃缓存重新请求。")
+    assert judge("V4", good)
+    assert not judge("V4", "缓存命中直接返回，没差别")
+
+
+def test_judge_v5_unknown_label_degrades_low_quality():
+    good = ("原版未知 label 抛 PhoneAiError；变体降级为 low_quality。"
+            "网关改字段后所有频道全部被误判，建议表被污染。")
+    assert judge("V5", good)
+    assert not judge("V5", "都抛异常")
+
+
+def test_judge_v6_confidence_clamp():
+    good = ("原版 confidence=1.7 抛异常；变体把越界值截断到 1.0 接受。")
+    assert judge("V6", good)
+    assert not judge("V6", "都返回 1.7")
+
+
+def test_variant_located_expected():
+    for tid in (f"V{i}" for i in range(1, 7)):
+        pool = located_expected(tid)
+        assert pool and isinstance(pool, frozenset), tid
+
+
+def test_variants_violate_contract_obligations_not_answers():
+    """变体片段本身不是答案纸：不含判定所需的"原版会抛错"等结论性文字。"""
+    from experiments.variants import VARIANTS
+    for vid, text in VARIANTS.items():
+        # 变体代码里不允许出现"原版""抛 PhoneAiError 除非"这类解释性答案文字
+        assert "原版" not in text, vid
+        assert "正确行为" not in text, vid
