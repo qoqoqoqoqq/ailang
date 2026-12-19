@@ -10,10 +10,10 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 
 ## 运行
 - 装依赖: `python3 -m venv .venv && .venv/bin/pip install pytest -i https://pypi.tuna.tsinghua.edu.cn/simple`（默认 PyPI 源在本机超时/包损坏，必须用清华镜像） @2026-12-19
-- 测试: `.venv/bin/python -m pytest tests/ -q` → 60 passed, 0 failed @2026-12-19
+- 测试: `.venv/bin/python -m pytest tests/ -q` → 180 passed, 0 failed，13 模块 100% 覆盖（venv 是 Linux/WSL 侧的，须从 WSL 跑，Windows 侧无 python.exe） @2026-12-20
 
 ## 关键路径
-| `tests/` | 60 个 pytest 测试（含 test_trust.py / test_spec_revisions.py / test_p1_trust_integration.py / test_experiments.py），覆盖全部 12 模块 + 实验指标 |
+| `tests/` | 180 个 pytest 测试（含 test_coverage_gaps.py 补盲区），13 模块 100% 覆盖 |
 
 - 全部 12 个功能模块已实现（新增 P0-5 trust），60 测试全绿 @2026-12-19
 - 下一步: 用项目所有者提供的 1 个 AI 开发小项目做 MVP 验证（核心假设=AI 维护的语义层让 agent 更快/更准，必须 A/B 实验验证、换模型重测）；宿主 adapter 挂载；审核 UI。实验主体=所有者手头项目，不自行造小项目。阻塞已解除：豆包模型已开通，冒烟通过，第一轮 A/B 实验已跑完（弱正向信号，样本不足）。 @2026-12-19
@@ -57,3 +57,5 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 - 结果（重判 N2 词表后）：ds-261214 A4/B2 5/B5/B3 5（B2 最佳性价比 6671tok）；glm A4/B2 4/B5/B3 4（N4 恒败）；doubao 2-3/5 垫底。完整报告 `experiments/results/realbugs2-report.md`。 @2026-12-20
 - 关键发现：①混淆重建有效——ds 在 v1（原版）全对但本轮 N4 恒败，v1 高分含记忆成分；②缺失型缺陷任务上裸清单再次≥完整层；③N4（UTF-8 截断越界读）是优秀区分题：3 模型 12 组 9 败，失败模式=找到瑕疵但没识别最严重安全后果；④B3 无增量（day1 的 B3 修复 R5 未复现）；⑤doubao 连导航收益都不稳定，「弱模型窗口」假设继续无证据。 @2026-12-20
 - 累计 realbugs 10 题结论定型：缺失型任务裸清单最优，语义层稳定收益仅在探索/盲定位（explore-v1 0%→75%→100%）。模型分层：ds-261214≈glm>doubao。 @2026-12-20
+
+- `_safe_predicate`（contracts.py）曾不接收 kwargs，导致带 kwargs 的前置/不变量谓词 TypeError 被静默吞成"违反"——已修复（签名加 **kwargs 并透传）；回归覆盖在 test_coverage_gaps.py。 @2026-12-20
