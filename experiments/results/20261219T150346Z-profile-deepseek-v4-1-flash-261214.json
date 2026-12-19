@@ -1,0 +1,153 @@
+{
+  "label": "profile",
+  "model": "deepseek-v4-1-flash-261214",
+  "thinking": "disabled",
+  "created_utc": "20261219T150346Z",
+  "results": [
+    {
+      "task_id": "C1",
+      "dim": "code",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 112,
+      "output_tokens": 40,
+      "latency_sec": 0.976,
+      "answer": "```python\ndef dedup(lines):\n    result = []\n    for line in lines:\n        if not result or result[-1] != line:\n            result.append(line)\n    return result\n```"
+    },
+    {
+      "task_id": "C2",
+      "dim": "code",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "case[10, 9, 2]": true,
+        "case[2, 2, 2]": true,
+        "case[]": true,
+        "case[1, 3, 6]": true
+      },
+      "input_tokens": 97,
+      "output_tokens": 112,
+      "latency_sec": 1.0,
+      "answer": "```python\ndef lis(nums):\n    if not nums:\n        return 0\n    tails = []\n    for x in nums:\n        lo, hi = 0, len(tails)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if tails[mid] < x:\n                lo = mid + 1\n            else:\n                hi = mid\n        if lo == len(tails):\n            tails.append(x)\n        else:\n            tails[lo] = x\n    return len(tails)\n```"
+    },
+    {
+      "task_id": "J1",
+      "dim": "json",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 112,
+      "output_tokens": 127,
+      "latency_sec": 1.307,
+      "answer": "```python\nimport ast\nimport json\n\n\ndef fix(s):\n    try:\n        return json.loads(s)\n    except (json.JSONDecodeError, TypeError):\n        pass\n    try:\n        return ast.literal_eval(s)\n    except (ValueError, SyntaxError):\n        pass\n    # 处理 Python 风格字面量中 JSON 不接受的 True/False/None 等\n    normalized = (\n        s.replace(\"True\", \"true\")\n        .replace(\"False\", \"false\")\n        .replace(\"None\", \"null\")\n    )\n    return json.loads(normalized)\n```"
+    },
+    {
+      "task_id": "J2",
+      "dim": "json",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "correct": true
+      },
+      "input_tokens": 105,
+      "output_tokens": 26,
+      "latency_sec": 0.767,
+      "answer": "```python\nimport re\n\ndef extract(s):\n    return re.findall(r'id=(\\d+)', s)\n```"
+    },
+    {
+      "task_id": "F1",
+      "dim": "findbug",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "checks": {
+        "identifies_indent": false,
+        "mentions_return": true
+      },
+      "input_tokens": 159,
+      "output_tokens": 220,
+      "latency_sec": 1.757,
+      "answer": "**根因**：`raise LookupError` 被错误地放进了 `for` 循环的 `else` 分支里。`else` 属于 `if`，所以只要第一个元素不匹配，就会立刻抛异常，循环根本不会继续检查后面的元素。\n\n**触发场景**：目标用户不在 `users[0]` 中，即 `users` 非空且第一个元素的 `name` 不等于 `name`（例如 `users=[{'name':'a'},{'name':'b'}]`，`find_user(users,'b')`）。\n\n**后果**：误报 `LookupError`，即使目标用户实际存在于列表中也会查找失败；只有目标恰好是第一个元素时才能返回。\n\n**最小修复**：删除循环内的 `raise`，只保留循环结束后的 fallback：\n\n```python\ndef find_user(users, name):\n    for u in users:\n        if u['name'] == name:\n            return u\n    raise LookupError(f'user not found: {name}')\n```"
+    },
+    {
+      "task_id": "F2",
+      "dim": "findbug",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "identifies_default": true,
+        "mentions_shared": true,
+        "gives_fix": false
+      },
+      "input_tokens": 151,
+      "output_tokens": 226,
+      "latency_sec": 2.269,
+      "answer": "**根因**：`make_profile` 里 `add_tag(tags=[], tag='new')` 每次调用都新建一个空列表，本身没有共享状态问题；真正的 bug 在于 `add_tag` 的返回值就是传入的 `tags` 列表对象，而 `make_profile` 把这个列表直接存进 `profile['tags']`。这本身也不算错——问题在于**没有 bug 可指**。\n\n等等，重新看：这段代码实际上没有明显的可变默认参数或共享引用 bug。`tags=[]` 是每次调用时求值的新列表，`add_tag` 返回它，`profile['tags']` 得到 `['new']`，两个 profile 互不影响。\n\n**结论**：依据所给代码，我找不到 bug。`add_tag` 的 `tags` 参数没有默认值，`make_profile` 每次传入新的 `[]`，不存在跨调用共享。若你指的是别的场景（例如调用方复用同一个 `tags` 列表），请提供更多上下文——否则我不知道 bug 在哪。"
+    },
+    {
+      "task_id": "T1",
+      "dim": "instruct",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "pure_json": true,
+        "key_ok": true
+      },
+      "input_tokens": 94,
+      "output_tokens": 6,
+      "latency_sec": 0.738,
+      "answer": "{\"status\": \"ok\"}"
+    },
+    {
+      "task_id": "T2",
+      "dim": "instruct",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "count": true,
+        "prefix": true,
+        "field_order": true
+      },
+      "input_tokens": 121,
+      "output_tokens": 17,
+      "latency_sec": 0.689,
+      "answer": "1. name=张三\n2. age=28\n3. city=杭州"
+    },
+    {
+      "task_id": "L1",
+      "dim": "longctx",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "checks": {
+        "count": false,
+        "start": false,
+        "constraint_words": false
+      },
+      "input_tokens": 1686,
+      "output_tokens": 4,
+      "latency_sec": 0.577,
+      "answer": "用户1，长"
+    },
+    {
+      "task_id": "L2",
+      "dim": "longctx",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "checks": {
+        "root": true,
+        "fields": true
+      },
+      "input_tokens": 134,
+      "output_tokens": 37,
+      "latency_sec": 0.729,
+      "answer": "{\"total\":10,\"items\":[{\"name\":\"苹果\",\"qty\":3},{\"name\":\"香蕉\",\"qty\":5},{\"name\":\"橙子\",\"qty\":2}]}"
+    }
+  ]
+}

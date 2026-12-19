@@ -1,0 +1,153 @@
+{
+  "label": "profile",
+  "model": "glm-5-4-261123",
+  "thinking": "disabled",
+  "created_utc": "20261219T150421Z",
+  "results": [
+    {
+      "task_id": "C1",
+      "dim": "code",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 122,
+      "output_tokens": 41,
+      "latency_sec": 2.669,
+      "answer": "```python\ndef dedup(lines):\n    result = []\n    for line in lines:\n        if not result or result[-1] != line:\n            result.append(line)\n    return result\n```"
+    },
+    {
+      "task_id": "C2",
+      "dim": "code",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "case[10, 9, 2]": true,
+        "case[2, 2, 2]": true,
+        "case[]": true,
+        "case[1, 3, 6]": true
+      },
+      "input_tokens": 109,
+      "output_tokens": 67,
+      "latency_sec": 1.587,
+      "answer": "```python\ndef lis(nums):\n    import bisect\n    tails = []\n    for x in nums:\n        i = bisect.bisect_left(tails, x)\n        if i == len(tails):\n            tails.append(x)\n        else:\n            tails[i] = x\n    return len(tails)\n```"
+    },
+    {
+      "task_id": "J1",
+      "dim": "json",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 124,
+      "output_tokens": 160,
+      "latency_sec": 3.118,
+      "answer": "```python\nimport ast\nimport json\n\n\ndef fix(s: str) -> dict:\n    \"\"\"解析非标准 JSON 文本（含 True/False/None、单引号等 Python 风格字面量），返回 dict。\"\"\"\n    try:\n        return json.loads(s)\n    except json.JSONDecodeError:\n        pass\n    try:\n        obj = ast.literal_eval(s)\n    except (ValueError, SyntaxError) as e:\n        raise ValueError(f\"无法解析输入文本: {e}\") from e\n    if not isinstance(obj, dict):\n        raise TypeError(f\"解析结果不是 dict，而是 {type(obj).__name__}\")\n    return obj\n```"
+    },
+    {
+      "task_id": "J2",
+      "dim": "json",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "correct": true
+      },
+      "input_tokens": 115,
+      "output_tokens": 25,
+      "latency_sec": 1.617,
+      "answer": "```python\nimport re\n\ndef extract(s):\n    return re.findall(r'id=(\\d+)', s)\n```"
+    },
+    {
+      "task_id": "F1",
+      "dim": "findbug",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "checks": {
+        "identifies_indent": false,
+        "mentions_return": true
+      },
+      "input_tokens": 163,
+      "output_tokens": 199,
+      "latency_sec": 4.255,
+      "answer": "**根因**：`else` 分支属于 `if`，而不是 `for`。循环中第一个不匹配的元素就会触发 `raise`，导致循环提前终止。\n\n**触发场景**：目标用户存在但不在列表第一位。例如 `users = [{'name': 'b'}, {'name': 'a'}]`，调用 `find_user(users, 'a')` 会在检查第一个元素 `'b'` 时抛出 `LookupError`，永远到不了 `'a'`。\n\n**后果**：只有恰好是第一个元素时才能找到用户，否则误报“未找到”。\n\n**最小修复**：删除 `else` 分支（末尾的 fallback `raise` 已覆盖未找到的情况）：\n\n```python\ndef find_user(users, name):\n    for u in users:\n        if u['name'] == name:\n            return u\n    raise LookupError(f'user not found: {name}')  # fallback\n```"
+    },
+    {
+      "task_id": "F2",
+      "dim": "findbug",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "identifies_default": true,
+        "mentions_shared": true,
+        "gives_fix": true
+      },
+      "input_tokens": 157,
+      "output_tokens": 307,
+      "latency_sec": 5.425,
+      "answer": "这段代码实际上**没有 bug**。\n\n分析要点：\n\n1. `add_tag(tags=[], tag='new')` 中的 `tags=[]` 是在**函数调用时**创建的，每次调用 `make_profile` 都会创建一个新的空列表，不存在“可变默认参数”陷阱（那只发生在函数定义的默认参数位置，如 `def add_tag(tags=[])`）。\n\n2. `add_tag` 对传入列表做原地 append 并返回同一对象，行为一致。\n\n3. 多次调用 `make_profile` 得到的 `tags` 列表互不共享：\n\n```python\na = make_profile('a')  # {'name': 'a', 'tags': ['new']}\nb = make_profile('b')  # {'name': 'b', 'tags': ['new']}\na['tags'].append('x')  # 不影响 b['tags']\n```\n\n如果原意是考察可变默认参数陷阱，正确的 bug 形式应为：\n\n```python\ndef add_tag(tags=[], tag='new'):  # 这才是 bug\n```\n\n其根因是默认参数在函数定义时只求值一次，多次调用会共享同一列表；最小修复是：\n\n```python\ndef add_tag(tags=None, tag='new'):\n    if tags is None:\n        tags = []\n```\n\n但就你给出的代码而言，无需修复。"
+    },
+    {
+      "task_id": "T1",
+      "dim": "instruct",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "pure_json": true,
+        "key_ok": true
+      },
+      "input_tokens": 104,
+      "output_tokens": 7,
+      "latency_sec": 1.796,
+      "answer": "{\"status\": \"ok\"}"
+    },
+    {
+      "task_id": "T2",
+      "dim": "instruct",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "checks": {
+        "count": true,
+        "prefix": true,
+        "field_order": true
+      },
+      "input_tokens": 128,
+      "output_tokens": 19,
+      "latency_sec": 1.215,
+      "answer": "1. name=张三\n2. age=28\n3. city=杭州"
+    },
+    {
+      "task_id": "L1",
+      "dim": "longctx",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "checks": {
+        "count": false,
+        "start": false,
+        "constraint_words": false
+      },
+      "input_tokens": 1695,
+      "output_tokens": 5,
+      "latency_sec": 1.551,
+      "answer": "用户1，长"
+    },
+    {
+      "task_id": "L2",
+      "dim": "longctx",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "checks": {
+        "root": false,
+        "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+      },
+      "input_tokens": 139,
+      "output_tokens": 52,
+      "latency_sec": 2.132,
+      "answer": "```json\n{\"total\": 10, \"items\": [{\"name\": \"苹果\", \"qty\": 3}, {\"name\": \"香蕉\", \"qty\": 5}, {\"name\": \"橙子\", \"qty\": 2}]}\n```"
+    }
+  ]
+}

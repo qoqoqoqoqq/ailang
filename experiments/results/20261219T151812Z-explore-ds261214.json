@@ -1,0 +1,144 @@
+{
+  "label": "explore-ds261214",
+  "created_utc": "20261219T151812Z",
+  "layer_stats": {
+    "compact_chars": 3241,
+    "bare_chars": 600,
+    "task_set": "explore-v1",
+    "thinking": "disabled"
+  },
+  "results": [
+    {
+      "task_id": "E1",
+      "group": "A",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 138,
+      "output_tokens": 422,
+      "latency_sec": 3.399,
+      "answer": "**最可能的答案：**\n\n- **缓存键生成函数**：`_make_cache_key`（或 `make_cache_key` / `_build_cache_key` 这类命名，最可能是 `_make_cache_key`）。它通常接收 AI 判断的输入（如消息文本、模型名、提示词/任务类型等），用 `hashlib.sha256`（或 md5）对拼接后的字符串做摘要，返回十六进制字符串作为键。\n- **缓存命中后解析步骤是否仍执行**：**不执行**。命中后直接返回缓存结果，跳过解析（parse）步骤。\n\n**推理依据：**\n\n1. 这类项目（tg-search）的 AI 判断缓存一般放在 `ai` 或 `cache` 模块里，键由输入内容 + 模型/提示版本拼接后哈希得到，避免把长文本直接当键；函数名习惯用 `_make_cache_key` / `make_cache_key`。\n2. 缓存的目的就是省掉昂贵的 LLM 调用和后续解析（如从模型输出中提取 JSON/标签）。典型流程是：\n   ```\n   key = make_cache_key(...)\n   if key in cache:\n       return cache[key]        # 直接返回，不解析\n   raw = llm_call(...)\n   result = parse(raw)          # 仅未命中时执行\n   cache[key] = result\n   return result\n   ```\n   因此命中路径在 `return` 前不会走到 `parse`。\n3. 若缓存存的是**原始模型输出**而非解析后结果，则命中后仍会解析——但这类项目通常缓存的是解析后的结构化结果（更省事、更稳定），所以更可能是\"命中即返回、不解析\"。\n\n**不确定点**：具体函数名（`_make_cache_key` vs `make_cache_key`）和哈希算法无法从常识确定；若缓存存的是 raw 输出，则解析仍会执行。以上为最可能推断，非源码确认。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。\n\n问题：项目里 AI 判断结果做了缓存。请回答：缓存键是用哪个函数生成的？缓存命中后返回前，解析步骤是否仍然执行？简要说明机制。"
+    },
+    {
+      "task_id": "E1",
+      "group": "B2",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 307,
+      "output_tokens": 189,
+      "latency_sec": 1.712,
+      "answer": "根据提供的符号索引，只能确认以下内容：\n\n- **缓存键生成函数**：`make_key`（位于 `app/services/phone_ai.py`）。\n- **缓存命中后是否仍执行解析**：**不知道**。符号索引只列出了 `make_key`、`ai_judgment_cache`、`_classify_review_uncached`、`_classify_channel_uncached` 等符号名，没有给出函数体或调用顺序，因此无法判断缓存命中后是否跳过解析步骤。\n\n从命名可以推测存在\"未缓存\"版本（`_classify_review_uncached`、`_classify_channel_uncached`），暗示缓存层包裹在解析逻辑之外，但这只是命名推断，不能作为行为结论。要确认解析是否仍执行，需要查看 `classify_review` / `classify_channel` 的源码。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n_call_cloud\n_fallback_or_raise\nPhoneAiError\nPhoneAiRateLimited\nCloudAiBudgetExhausted\nRiskyDecision\nparse_decision\nclassify_risky\nclassify_review\n_classify_review_uncached\nChannelCategoryDecision\nparse_channel_category\nclassify_channel\n_classify_channel_uncached\n_parse_translation\ntranslate_text\nparse_quality\nclassify_quality\nbuild_prompt\n_scrub\nmake_key\nSYSTEM_PROMPT\n_CATEGORIES\n_CHANNEL_CATEGORIES\n_DECISIONS\n_LABEL_LOW\n_LABEL_OK\nTRANSLATE_TARGET\nMAX_TRANSLATE_CHARS\nRATE_LIMIT_COOLDOWN_SEC\ncloud_ai_budget\nai_judgment_cache\n\n问题：项目里 AI 判断结果做了缓存。请回答：缓存键是用哪个函数生成的？缓存命中后返回前，解析步骤是否仍然执行？简要说明机制。"
+    },
+    {
+      "task_id": "E1",
+      "group": "B",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 1220,
+      "output_tokens": 238,
+      "latency_sec": 1.692,
+      "answer": "**缓存键生成函数**：`make_key(kind, text)`（hash 生成）。\n\n**缓存命中后是否仍执行解析**：不会。\n\n**机制**（以 `classify_channel` 为例，语义层标注为 `cache:get, cache:set, dispatch`）：\n1. 先调用 `make_key` 生成键，再查 `ai_judgment_cache`。\n2. 命中则直接返回缓存中已保存的结果，不再调用 `_classify_channel_uncached`，因此 `parse_channel_category` 不会执行。\n3. 未命中才走 `_classify_channel_uncached` → `_fallback_or_raise` → `parse_channel_category` 解析，然后 `cache:set` 写回。\n\n`classify_review` 同理：`make_key` + `ai_judgment_cache` 命中即返回，未命中才调用 `_classify_review_uncached`（其中才做 `parse_decision`）。\n\n即：解析只发生在未命中路径上，缓存里存的是已解析后的结果。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n[ailang semantic layer] compact; source=app/services/phone_ai.py\n_call_cloud|settings,prompt,parser,wrap_text=False|network,budget:claim,parse | OpenAI 兼容云端调用 | calls:cloud_ai_budget\n_fallback_or_raise|settings,prompt,parser,local_error,wrap_text=False|dispatch,raise | 本地失败时按需转云端或原样抛错 | calls:_call_cloud,PhoneAiRateLimited\nPhoneAiError||exception | 网关不可达/超时/输出非法\nPhoneAiRateLimited||exception | HTTP 429 限流异常（PhoneAiError 子类）\nCloudAiBudgetExhausted||exception | 云端小时配额耗尽（RateLimited 子类）\nRiskyDecision|decision,confidence,category,reason|dataclass | 风险判定结果结构\nparse_decision|raw|parse,validate,coerce | 严格解析模型输出\nclassify_risky|settings,item|dispatch,parse | 风险判定公开入口 | calls:build_prompt,SYSTEM_PROMPT,_fallback_or_raise,parse_decision\nclassify_review|settings,item|dispatch,parse | 合规审核公开入口 | calls:build_prompt,make_key,ai_judgment_cache,_classify_review_uncached\n_classify_review_uncached|settings,item|network,parse | 合规审核实际请求 | calls:build_prompt,_fallback_or_raise,parse_decision\nChannelCategoryDecision|category,confidence,reason|dataclass | 频道分类结果\nparse_channel_category|raw|parse,validate | 频道分类严格解析\nclassify_channel|settings,title,about|cache:get,cache:set,dispatch | 带缓存的频道分类 | calls:make_key,ai_judgment_cache,parse_channel_category,_classify_channel_uncached\n_classify_channel_uncached|settings,title,about|network,parse | 频道分类实际请求 | calls:_fallback_or_raise,parse_channel_category\n_parse_translation|data|parse,validate | 翻译响应严格解析\ntranslate_text|settings,text,source,target|scrub,network,parse | 翻译公开入口 | calls:_scrub,make_key,_fallback_or_raise,_parse_translation\nparse_quality|raw|parse,validate,coerce | 质量判定严格解析\nclassify_quality|settings,item,extra_text|network,parse | 质量判定公开入口 | calls:_fallback_or_raise,parse_quality,_LABEL_LOW,_LABEL_OK\nbuild_prompt|item|serialize,truncate | 审核 prompt 拼装\n_scrub|text|normalize,truncate | 翻译输入清洗\nmake_key|kind,text|hash | 缓存键生成\nSYSTEM_PROMPT||constant | 审核系统提示词常量\n_CATEGORIES||constant | 风险类别常量集合\n_CHANNEL_CATEGORIES||constant | 频道类别常量集合\n_DECISIONS||constant | 风险决策常量集合\n_LABEL_LOW||constant | 低质标签常量\n_LABEL_OK||constant | 正常标签常量集合\nTRANSLATE_TARGET||constant | 翻译目标语言常量\nMAX_TRANSLATE_CHARS||constant | 翻译输入长度常量\nRATE_LIMIT_COOLDOWN_SEC||constant | 限流冷却常量\ncloud_ai_budget||resource | 云端小时配额资源\nai_judgment_cache||resource | AI 判断缓存资源\nview[cache]=classify_channel,make_key,cache_set,ai_judgment_cache\nview[cloud]=_call_cloud,_fallback_or_raise,PhoneAiRateLimited,PhoneAiError,CloudAiBudgetExhausted,cloud_ai_budget,RATE_LIMIT_COOLDOWN_SEC\nview[constant]=_CATEGORIES,_CHANNEL_CATEGORIES,_DECISIONS,_LABEL_LOW,_LABEL_OK,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS,RATE_LIMIT_COOLDOWN_SEC\nview[parse]=RiskyDecision,parse_decision,parse_channel_category,_parse_translation,parse_quality\nview[prompt]=build_prompt,SYSTEM_PROMPT\nview[quality]=parse_quality,classify_quality,_LABEL_LOW,_LABEL_OK\nview[translation]=_parse_translation,translate_text,_scrub,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS\ncontract[parse_decision]=decision 取值约束=proved,confidence 数值范围约束=proved,category 白名单约束=proved,reason 长度约束=proved\ncontract[_fallback_or_raise]=限流异常分流约束=proved,兜底触发条件约束=proved\ncontract[_parse_translation]=译文非空约束=proved\ncontract[parse_channel_category]=category 白名单约束=proved\ncontract[parse_quality]=label 白名单约束=proved\n\n问题：项目里 AI 判断结果做了缓存。请回答：缓存键是用哪个函数生成的？缓存命中后返回前，解析步骤是否仍然执行？简要说明机制。"
+    },
+    {
+      "task_id": "E2",
+      "group": "A",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 142,
+      "output_tokens": 418,
+      "latency_sec": 3.418,
+      "answer": "**最可能的答案（基于常见实现模式推断，非源码确认）：**\n\n1. **配额耗尽抛出的异常**：`QuotaExceededError`（或 `HourlyQuotaExceededError` / `RateLimitError` 一类命名，最典型是 `QuotaExceededError`）。\n\n2. **继承自**：`Exception`（项目自定义异常基类，如 `CloudError` / `SearchError` 的子类，最终继承 `Exception`）。若项目有统一异常层级，通常是 `CloudError → QuotaExceededError`。\n\n3. **阻止兜底的异常**：本地搜索失败后转云端兜底时，**配额耗尽异常本身**（`QuotaExceededError`）以及**认证/配置类异常**（如 `AuthError`、`ConfigError`）会阻止兜底——即兜底逻辑只对\"本地可恢复失败\"（如 `LocalSearchError`、`TimeoutError`、`ConnectionError`）触发，而对配额/鉴权这类\"云端必然失败\"的异常直接向上抛出，避免无意义重试。\n\n**机制简述**：\n- 云端调用前检查小时配额计数器（如按小时窗口的计数/时间戳），超限即抛 `QuotaExceededError`。\n- 搜索入口采用\"本地优先、失败转云端\"策略：`try: local_search() except <可兜底异常>: cloud_search()`。\n- 兜底 `except` 只捕获本地失败类异常；`QuotaExceededError` 不在捕获列表（或显式 `raise` 透传），因此会中断兜底链直接冒泡给调用方，防止配额已空时反复打云端。\n\n**不确定点**：具体异常类名、继承链层级（是否经 `CloudError` 中转）以及是否还有 `AuthError` 等额外阻断异常，需看源码确认；以上为同类项目最常见写法。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。\n\n问题：云端调用受小时配额限制。请回答：配额耗尽抛的是什么异常？它继承自哪个异常？本地失败转云端时，什么异常会阻止兜底？简要说明机制。"
+    },
+    {
+      "task_id": "E2",
+      "group": "B2",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 311,
+      "output_tokens": 191,
+      "latency_sec": 1.881,
+      "answer": "根据 `phone_ai.py` 的符号列表：\n\n- **配额耗尽异常**：`CloudAiBudgetExhausted`。\n- **继承关系**：符号列表只给出了类名，未给出基类定义，因此**不知道**它继承自哪个异常（无法从提供的符号索引确认）。\n- **阻止兜底的异常**：`PhoneAiRateLimited`（本地失败转云端时，该异常会阻止 `_fallback_or_raise` 的兜底逻辑）。\n- **机制简述**：`_call_cloud` 受 `cloud_ai_budget` 小时配额约束，耗尽时抛 `CloudAiBudgetExhausted`；`_fallback_or_raise` 负责本地失败后转云端兜底，但遇到 `PhoneAiRateLimited` 时不走兜底而是直接抛出（具体判断分支的源码未提供，以上为基于符号名的结论）。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n_call_cloud\n_fallback_or_raise\nPhoneAiError\nPhoneAiRateLimited\nCloudAiBudgetExhausted\nRiskyDecision\nparse_decision\nclassify_risky\nclassify_review\n_classify_review_uncached\nChannelCategoryDecision\nparse_channel_category\nclassify_channel\n_classify_channel_uncached\n_parse_translation\ntranslate_text\nparse_quality\nclassify_quality\nbuild_prompt\n_scrub\nmake_key\nSYSTEM_PROMPT\n_CATEGORIES\n_CHANNEL_CATEGORIES\n_DECISIONS\n_LABEL_LOW\n_LABEL_OK\nTRANSLATE_TARGET\nMAX_TRANSLATE_CHARS\nRATE_LIMIT_COOLDOWN_SEC\ncloud_ai_budget\nai_judgment_cache\n\n问题：云端调用受小时配额限制。请回答：配额耗尽抛的是什么异常？它继承自哪个异常？本地失败转云端时，什么异常会阻止兜底？简要说明机制。"
+    },
+    {
+      "task_id": "E2",
+      "group": "B",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 1224,
+      "output_tokens": 279,
+      "latency_sec": 2.022,
+      "answer": "**配额耗尽异常**：`CloudAiBudgetExhausted`，继承自 `RateLimited`（语义层标注为 `RateLimited 子类`），而 `RateLimited` 本身是 `PhoneAiError` 的子类。\n\n**阻止兜底的异常**：`PhoneAiRateLimited`（HTTP 429 限流异常，`PhoneAiError` 子类）。`_fallback_or_raise` 的契约包含\"限流异常分流约束=proved\"，即本地调用失败时若抛出的是限流异常，不会转云端兜底，而是原样抛出；只有非限流的本地错误才按需走 `_call_cloud`。\n\n**机制简述**：\n- `_call_cloud` 调用 OpenAI 兼容云端接口，受 `cloud_ai_budget`（云端小时配额资源）约束，配额耗尽时抛 `CloudAiBudgetExhausted`。\n- `_fallback_or_raise(settings, prompt, parser, local_error, wrap_text=False)` 在本地失败时判断 `local_error`：若是 `PhoneAiRateLimited` 则直接 raise（避免限流期间继续打云端），否则调用 `_call_cloud` 兜底。\n- 相关常量 `RATE_LIMIT_COOLDOWN_SEC` 用于限流冷却。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n[ailang semantic layer] compact; source=app/services/phone_ai.py\n_call_cloud|settings,prompt,parser,wrap_text=False|network,budget:claim,parse | OpenAI 兼容云端调用 | calls:cloud_ai_budget\n_fallback_or_raise|settings,prompt,parser,local_error,wrap_text=False|dispatch,raise | 本地失败时按需转云端或原样抛错 | calls:_call_cloud,PhoneAiRateLimited\nPhoneAiError||exception | 网关不可达/超时/输出非法\nPhoneAiRateLimited||exception | HTTP 429 限流异常（PhoneAiError 子类）\nCloudAiBudgetExhausted||exception | 云端小时配额耗尽（RateLimited 子类）\nRiskyDecision|decision,confidence,category,reason|dataclass | 风险判定结果结构\nparse_decision|raw|parse,validate,coerce | 严格解析模型输出\nclassify_risky|settings,item|dispatch,parse | 风险判定公开入口 | calls:build_prompt,SYSTEM_PROMPT,_fallback_or_raise,parse_decision\nclassify_review|settings,item|dispatch,parse | 合规审核公开入口 | calls:build_prompt,make_key,ai_judgment_cache,_classify_review_uncached\n_classify_review_uncached|settings,item|network,parse | 合规审核实际请求 | calls:build_prompt,_fallback_or_raise,parse_decision\nChannelCategoryDecision|category,confidence,reason|dataclass | 频道分类结果\nparse_channel_category|raw|parse,validate | 频道分类严格解析\nclassify_channel|settings,title,about|cache:get,cache:set,dispatch | 带缓存的频道分类 | calls:make_key,ai_judgment_cache,parse_channel_category,_classify_channel_uncached\n_classify_channel_uncached|settings,title,about|network,parse | 频道分类实际请求 | calls:_fallback_or_raise,parse_channel_category\n_parse_translation|data|parse,validate | 翻译响应严格解析\ntranslate_text|settings,text,source,target|scrub,network,parse | 翻译公开入口 | calls:_scrub,make_key,_fallback_or_raise,_parse_translation\nparse_quality|raw|parse,validate,coerce | 质量判定严格解析\nclassify_quality|settings,item,extra_text|network,parse | 质量判定公开入口 | calls:_fallback_or_raise,parse_quality,_LABEL_LOW,_LABEL_OK\nbuild_prompt|item|serialize,truncate | 审核 prompt 拼装\n_scrub|text|normalize,truncate | 翻译输入清洗\nmake_key|kind,text|hash | 缓存键生成\nSYSTEM_PROMPT||constant | 审核系统提示词常量\n_CATEGORIES||constant | 风险类别常量集合\n_CHANNEL_CATEGORIES||constant | 频道类别常量集合\n_DECISIONS||constant | 风险决策常量集合\n_LABEL_LOW||constant | 低质标签常量\n_LABEL_OK||constant | 正常标签常量集合\nTRANSLATE_TARGET||constant | 翻译目标语言常量\nMAX_TRANSLATE_CHARS||constant | 翻译输入长度常量\nRATE_LIMIT_COOLDOWN_SEC||constant | 限流冷却常量\ncloud_ai_budget||resource | 云端小时配额资源\nai_judgment_cache||resource | AI 判断缓存资源\nview[cache]=classify_channel,make_key,cache_set,ai_judgment_cache\nview[cloud]=_call_cloud,_fallback_or_raise,PhoneAiRateLimited,PhoneAiError,CloudAiBudgetExhausted,cloud_ai_budget,RATE_LIMIT_COOLDOWN_SEC\nview[constant]=_CATEGORIES,_CHANNEL_CATEGORIES,_DECISIONS,_LABEL_LOW,_LABEL_OK,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS,RATE_LIMIT_COOLDOWN_SEC\nview[parse]=RiskyDecision,parse_decision,parse_channel_category,_parse_translation,parse_quality\nview[prompt]=build_prompt,SYSTEM_PROMPT\nview[quality]=parse_quality,classify_quality,_LABEL_LOW,_LABEL_OK\nview[translation]=_parse_translation,translate_text,_scrub,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS\ncontract[parse_decision]=decision 取值约束=proved,confidence 数值范围约束=proved,category 白名单约束=proved,reason 长度约束=proved\ncontract[_fallback_or_raise]=限流异常分流约束=proved,兜底触发条件约束=proved\ncontract[_parse_translation]=译文非空约束=proved\ncontract[parse_channel_category]=category 白名单约束=proved\ncontract[parse_quality]=label 白名单约束=proved\n\n问题：云端调用受小时配额限制。请回答：配额耗尽抛的是什么异常？它继承自哪个异常？本地失败转云端时，什么异常会阻止兜底？简要说明机制。"
+    },
+    {
+      "task_id": "E3",
+      "group": "A",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 140,
+      "output_tokens": 246,
+      "latency_sec": 2.103,
+      "answer": "根据 tg-search 这类项目的常见结构，最可能的答案如下（无法看到源码，属推断）：\n\n- **清洗函数**：`clean_text`（或 `sanitize_text`），位于翻译/工具模块中，负责在发送云端前去除多余空白、控制字符、不可见字符（如零宽字符）、可能的 HTML/Markdown 标记等。\n- **响应解析函数**：`parse_translation_response`（或 `parse_response`），负责从云端返回的 JSON/文本中提取译文，处理错误字段与回退。\n- **长度限制常量**：`MAX_TRANSLATE_LENGTH`（或 `MAX_TEXT_LENGTH`），通常为 5000 字符左右，用于在清洗后截断或拒绝超长输入。\n\n**机制简述**：输入文本先经清洗函数规范化（去噪、去标记、压缩空白），再检查长度是否超过 `MAX_TRANSLATE_LENGTH`（超限则截断或报错），随后发送云端；返回结果由解析函数提取译文并做错误处理。\n\n注意：以上函数名与常量名是基于该类项目惯例的推测，具体命名需以源码为准。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。\n\n问题：翻译功能在把文本发给云端前做了清洗。请回答：清洗函数是哪个？翻译响应由哪个函数解析？输入长度受哪个常量限制？简要说明机制。"
+    },
+    {
+      "task_id": "E3",
+      "group": "B2",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 309,
+      "output_tokens": 162,
+      "latency_sec": 1.383,
+      "answer": "根据符号索引：\n\n- **清洗函数**：`_scrub`（在 `translate_text` 调用云端前对文本做清洗）。\n- **翻译响应解析函数**：`_parse_translation`。\n- **输入长度限制常量**：`MAX_TRANSLATE_CHARS`。\n\n机制简述：`translate_text` 在发送前用 `_scrub` 清洗文本，并受 `MAX_TRANSLATE_CHARS` 限制输入长度；云端返回后由 `_parse_translation` 解析翻译结果。目标语言由 `TRANSLATE_TARGET` 指定。\n\n（注：以上仅依据符号索引中的名称与调用关系推断，具体清洗规则与截断/报错行为在提供的上下文中未给出，不知道。）",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n_call_cloud\n_fallback_or_raise\nPhoneAiError\nPhoneAiRateLimited\nCloudAiBudgetExhausted\nRiskyDecision\nparse_decision\nclassify_risky\nclassify_review\n_classify_review_uncached\nChannelCategoryDecision\nparse_channel_category\nclassify_channel\n_classify_channel_uncached\n_parse_translation\ntranslate_text\nparse_quality\nclassify_quality\nbuild_prompt\n_scrub\nmake_key\nSYSTEM_PROMPT\n_CATEGORIES\n_CHANNEL_CATEGORIES\n_DECISIONS\n_LABEL_LOW\n_LABEL_OK\nTRANSLATE_TARGET\nMAX_TRANSLATE_CHARS\nRATE_LIMIT_COOLDOWN_SEC\ncloud_ai_budget\nai_judgment_cache\n\n问题：翻译功能在把文本发给云端前做了清洗。请回答：清洗函数是哪个？翻译响应由哪个函数解析？输入长度受哪个常量限制？简要说明机制。"
+    },
+    {
+      "task_id": "E3",
+      "group": "B",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 1222,
+      "output_tokens": 186,
+      "latency_sec": 1.49,
+      "answer": "- **清洗函数**：`_scrub`（`translate_text` 在调用 `_fallback_or_raise` 前先调用它）。\n- **响应解析函数**：`_parse_translation`（`translate_text` 调用 `_fallback_or_raise` 后用它解析响应）。\n- **输入长度常量**：`MAX_TRANSLATE_CHARS`。\n\n机制：`translate_text(settings, text, source, target)` 先经 `_scrub` 对输入做 normalize、truncate 清洗（受 `MAX_TRANSLATE_CHARS` 限制），再通过 `make_key` 生成缓存键，然后走 `_fallback_or_raise` 发起请求（本地失败时按需转云端），最后用 `_parse_translation` 严格解析响应，其中包含“译文非空”约束。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n[ailang semantic layer] compact; source=app/services/phone_ai.py\n_call_cloud|settings,prompt,parser,wrap_text=False|network,budget:claim,parse | OpenAI 兼容云端调用 | calls:cloud_ai_budget\n_fallback_or_raise|settings,prompt,parser,local_error,wrap_text=False|dispatch,raise | 本地失败时按需转云端或原样抛错 | calls:_call_cloud,PhoneAiRateLimited\nPhoneAiError||exception | 网关不可达/超时/输出非法\nPhoneAiRateLimited||exception | HTTP 429 限流异常（PhoneAiError 子类）\nCloudAiBudgetExhausted||exception | 云端小时配额耗尽（RateLimited 子类）\nRiskyDecision|decision,confidence,category,reason|dataclass | 风险判定结果结构\nparse_decision|raw|parse,validate,coerce | 严格解析模型输出\nclassify_risky|settings,item|dispatch,parse | 风险判定公开入口 | calls:build_prompt,SYSTEM_PROMPT,_fallback_or_raise,parse_decision\nclassify_review|settings,item|dispatch,parse | 合规审核公开入口 | calls:build_prompt,make_key,ai_judgment_cache,_classify_review_uncached\n_classify_review_uncached|settings,item|network,parse | 合规审核实际请求 | calls:build_prompt,_fallback_or_raise,parse_decision\nChannelCategoryDecision|category,confidence,reason|dataclass | 频道分类结果\nparse_channel_category|raw|parse,validate | 频道分类严格解析\nclassify_channel|settings,title,about|cache:get,cache:set,dispatch | 带缓存的频道分类 | calls:make_key,ai_judgment_cache,parse_channel_category,_classify_channel_uncached\n_classify_channel_uncached|settings,title,about|network,parse | 频道分类实际请求 | calls:_fallback_or_raise,parse_channel_category\n_parse_translation|data|parse,validate | 翻译响应严格解析\ntranslate_text|settings,text,source,target|scrub,network,parse | 翻译公开入口 | calls:_scrub,make_key,_fallback_or_raise,_parse_translation\nparse_quality|raw|parse,validate,coerce | 质量判定严格解析\nclassify_quality|settings,item,extra_text|network,parse | 质量判定公开入口 | calls:_fallback_or_raise,parse_quality,_LABEL_LOW,_LABEL_OK\nbuild_prompt|item|serialize,truncate | 审核 prompt 拼装\n_scrub|text|normalize,truncate | 翻译输入清洗\nmake_key|kind,text|hash | 缓存键生成\nSYSTEM_PROMPT||constant | 审核系统提示词常量\n_CATEGORIES||constant | 风险类别常量集合\n_CHANNEL_CATEGORIES||constant | 频道类别常量集合\n_DECISIONS||constant | 风险决策常量集合\n_LABEL_LOW||constant | 低质标签常量\n_LABEL_OK||constant | 正常标签常量集合\nTRANSLATE_TARGET||constant | 翻译目标语言常量\nMAX_TRANSLATE_CHARS||constant | 翻译输入长度常量\nRATE_LIMIT_COOLDOWN_SEC||constant | 限流冷却常量\ncloud_ai_budget||resource | 云端小时配额资源\nai_judgment_cache||resource | AI 判断缓存资源\nview[cache]=classify_channel,make_key,cache_set,ai_judgment_cache\nview[cloud]=_call_cloud,_fallback_or_raise,PhoneAiRateLimited,PhoneAiError,CloudAiBudgetExhausted,cloud_ai_budget,RATE_LIMIT_COOLDOWN_SEC\nview[constant]=_CATEGORIES,_CHANNEL_CATEGORIES,_DECISIONS,_LABEL_LOW,_LABEL_OK,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS,RATE_LIMIT_COOLDOWN_SEC\nview[parse]=RiskyDecision,parse_decision,parse_channel_category,_parse_translation,parse_quality\nview[prompt]=build_prompt,SYSTEM_PROMPT\nview[quality]=parse_quality,classify_quality,_LABEL_LOW,_LABEL_OK\nview[translation]=_parse_translation,translate_text,_scrub,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS\ncontract[parse_decision]=decision 取值约束=proved,confidence 数值范围约束=proved,category 白名单约束=proved,reason 长度约束=proved\ncontract[_fallback_or_raise]=限流异常分流约束=proved,兜底触发条件约束=proved\ncontract[_parse_translation]=译文非空约束=proved\ncontract[parse_channel_category]=category 白名单约束=proved\ncontract[parse_quality]=label 白名单约束=proved\n\n问题：翻译功能在把文本发给云端前做了清洗。请回答：清洗函数是哪个？翻译响应由哪个函数解析？输入长度受哪个常量限制？简要说明机制。"
+    },
+    {
+      "task_id": "E4",
+      "group": "A",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 129,
+      "output_tokens": 120,
+      "latency_sec": 1.459,
+      "answer": "不知道。\n\n原因：我无法看到 tg-search 的源码，而“风险判定公开入口”的具体函数名、它调用的云端请求函数以及响应解析函数都属于项目内部实现细节，无法仅凭“Telegram 搜索引擎”这一项目类型可靠推断。此类项目常见的分层（如 `check_risk` → `request_cloud` → `parse_response`）只是通用命名猜测，不能作为精确答案给出。\n\n若你能提供相关模块的源码片段（例如风险判定入口所在文件及其调用的请求/解析函数），我可以按顺序列出完整调用链。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。\n\n问题：风险判定公开入口的完整调用链是什么？从入口到云端请求、再到解析，按顺序列出涉及的函数名。"
+    },
+    {
+      "task_id": "E4",
+      "group": "B2",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 298,
+      "output_tokens": 115,
+      "latency_sec": 1.303,
+      "answer": "根据符号索引，风险判定的公开入口是 `classify_risky`。其调用链按顺序为：\n\n1. `classify_risky`（公开入口）\n2. `_call_cloud`（云端请求）\n3. `parse_decision`（解析云端返回的决策）\n\n补充说明：索引中还存在 `_fallback_or_raise`、`RiskyDecision`、`_DECISIONS` 等相关符号，但仅凭符号列表无法确认它们是否位于上述调用链中，因此不作断言。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n_call_cloud\n_fallback_or_raise\nPhoneAiError\nPhoneAiRateLimited\nCloudAiBudgetExhausted\nRiskyDecision\nparse_decision\nclassify_risky\nclassify_review\n_classify_review_uncached\nChannelCategoryDecision\nparse_channel_category\nclassify_channel\n_classify_channel_uncached\n_parse_translation\ntranslate_text\nparse_quality\nclassify_quality\nbuild_prompt\n_scrub\nmake_key\nSYSTEM_PROMPT\n_CATEGORIES\n_CHANNEL_CATEGORIES\n_DECISIONS\n_LABEL_LOW\n_LABEL_OK\nTRANSLATE_TARGET\nMAX_TRANSLATE_CHARS\nRATE_LIMIT_COOLDOWN_SEC\ncloud_ai_budget\nai_judgment_cache\n\n问题：风险判定公开入口的完整调用链是什么？从入口到云端请求、再到解析，按顺序列出涉及的函数名。"
+    },
+    {
+      "task_id": "E4",
+      "group": "B",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": true,
+      "input_tokens": 1211,
+      "output_tokens": 175,
+      "latency_sec": 1.436,
+      "answer": "风险判定公开入口是 `classify_risky`，其调用链按顺序为：\n\n1. `classify_risky`（公开入口，dispatch/parse）\n2. `build_prompt`（拼装 prompt）\n3. `_fallback_or_raise`（本地失败时按需转云端或抛错）\n4. `_call_cloud`（OpenAI 兼容云端调用，涉及 `cloud_ai_budget` 配额）\n5. `parse_decision`（严格解析模型输出）\n\n补充：`classify_risky` 还引用常量 `SYSTEM_PROMPT`；`_fallback_or_raise` 在云端路径上可能抛出 `PhoneAiRateLimited`（`PhoneAiError` 子类），配额耗尽时为 `CloudAiBudgetExhausted`。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n[ailang semantic layer] compact; source=app/services/phone_ai.py\n_call_cloud|settings,prompt,parser,wrap_text=False|network,budget:claim,parse | OpenAI 兼容云端调用 | calls:cloud_ai_budget\n_fallback_or_raise|settings,prompt,parser,local_error,wrap_text=False|dispatch,raise | 本地失败时按需转云端或原样抛错 | calls:_call_cloud,PhoneAiRateLimited\nPhoneAiError||exception | 网关不可达/超时/输出非法\nPhoneAiRateLimited||exception | HTTP 429 限流异常（PhoneAiError 子类）\nCloudAiBudgetExhausted||exception | 云端小时配额耗尽（RateLimited 子类）\nRiskyDecision|decision,confidence,category,reason|dataclass | 风险判定结果结构\nparse_decision|raw|parse,validate,coerce | 严格解析模型输出\nclassify_risky|settings,item|dispatch,parse | 风险判定公开入口 | calls:build_prompt,SYSTEM_PROMPT,_fallback_or_raise,parse_decision\nclassify_review|settings,item|dispatch,parse | 合规审核公开入口 | calls:build_prompt,make_key,ai_judgment_cache,_classify_review_uncached\n_classify_review_uncached|settings,item|network,parse | 合规审核实际请求 | calls:build_prompt,_fallback_or_raise,parse_decision\nChannelCategoryDecision|category,confidence,reason|dataclass | 频道分类结果\nparse_channel_category|raw|parse,validate | 频道分类严格解析\nclassify_channel|settings,title,about|cache:get,cache:set,dispatch | 带缓存的频道分类 | calls:make_key,ai_judgment_cache,parse_channel_category,_classify_channel_uncached\n_classify_channel_uncached|settings,title,about|network,parse | 频道分类实际请求 | calls:_fallback_or_raise,parse_channel_category\n_parse_translation|data|parse,validate | 翻译响应严格解析\ntranslate_text|settings,text,source,target|scrub,network,parse | 翻译公开入口 | calls:_scrub,make_key,_fallback_or_raise,_parse_translation\nparse_quality|raw|parse,validate,coerce | 质量判定严格解析\nclassify_quality|settings,item,extra_text|network,parse | 质量判定公开入口 | calls:_fallback_or_raise,parse_quality,_LABEL_LOW,_LABEL_OK\nbuild_prompt|item|serialize,truncate | 审核 prompt 拼装\n_scrub|text|normalize,truncate | 翻译输入清洗\nmake_key|kind,text|hash | 缓存键生成\nSYSTEM_PROMPT||constant | 审核系统提示词常量\n_CATEGORIES||constant | 风险类别常量集合\n_CHANNEL_CATEGORIES||constant | 频道类别常量集合\n_DECISIONS||constant | 风险决策常量集合\n_LABEL_LOW||constant | 低质标签常量\n_LABEL_OK||constant | 正常标签常量集合\nTRANSLATE_TARGET||constant | 翻译目标语言常量\nMAX_TRANSLATE_CHARS||constant | 翻译输入长度常量\nRATE_LIMIT_COOLDOWN_SEC||constant | 限流冷却常量\ncloud_ai_budget||resource | 云端小时配额资源\nai_judgment_cache||resource | AI 判断缓存资源\nview[cache]=classify_channel,make_key,cache_set,ai_judgment_cache\nview[cloud]=_call_cloud,_fallback_or_raise,PhoneAiRateLimited,PhoneAiError,CloudAiBudgetExhausted,cloud_ai_budget,RATE_LIMIT_COOLDOWN_SEC\nview[constant]=_CATEGORIES,_CHANNEL_CATEGORIES,_DECISIONS,_LABEL_LOW,_LABEL_OK,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS,RATE_LIMIT_COOLDOWN_SEC\nview[parse]=RiskyDecision,parse_decision,parse_channel_category,_parse_translation,parse_quality\nview[prompt]=build_prompt,SYSTEM_PROMPT\nview[quality]=parse_quality,classify_quality,_LABEL_LOW,_LABEL_OK\nview[translation]=_parse_translation,translate_text,_scrub,TRANSLATE_TARGET,MAX_TRANSLATE_CHARS\ncontract[parse_decision]=decision 取值约束=proved,confidence 数值范围约束=proved,category 白名单约束=proved,reason 长度约束=proved\ncontract[_fallback_or_raise]=限流异常分流约束=proved,兜底触发条件约束=proved\ncontract[_parse_translation]=译文非空约束=proved\ncontract[parse_channel_category]=category 白名单约束=proved\ncontract[parse_quality]=label 白名单约束=proved\n\n问题：风险判定公开入口的完整调用链是什么？从入口到云端请求、再到解析，按顺序列出涉及的函数名。"
+    }
+  ]
+}

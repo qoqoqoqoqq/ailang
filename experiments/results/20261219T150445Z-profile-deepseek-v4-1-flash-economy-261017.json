@@ -1,0 +1,153 @@
+{
+  "label": "profile",
+  "model": "deepseek-v4-1-flash-economy-261017",
+  "thinking": "disabled",
+  "created_utc": "20261219T150445Z",
+  "results": [
+    {
+      "task_id": "C1",
+      "dim": "code",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 112,
+      "output_tokens": 40,
+      "latency_sec": 1.264,
+      "answer": "```python\ndef dedup(lines):\n    result = []\n    for line in lines:\n        if not result or result[-1] != line:\n            result.append(line)\n    return result\n```"
+    },
+    {
+      "task_id": "C2",
+      "dim": "code",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "case[10, 9, 2]": true,
+        "case[2, 2, 2]": true,
+        "case[]": true,
+        "case[1, 3, 6]": true
+      },
+      "input_tokens": 97,
+      "output_tokens": 112,
+      "latency_sec": 1.302,
+      "answer": "```python\ndef lis(nums):\n    if not nums:\n        return 0\n    tails = []\n    for x in nums:\n        lo, hi = 0, len(tails)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if tails[mid] < x:\n                lo = mid + 1\n            else:\n                hi = mid\n        if lo == len(tails):\n            tails.append(x)\n        else:\n            tails[lo] = x\n    return len(tails)\n```"
+    },
+    {
+      "task_id": "J1",
+      "dim": "json",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 112,
+      "output_tokens": 41,
+      "latency_sec": 0.912,
+      "answer": "```python\nimport ast\nimport json\n\ndef fix(s):\n    try:\n        return json.loads(s)\n    except json.JSONDecodeError:\n        return ast.literal_eval(s)\n```"
+    },
+    {
+      "task_id": "J2",
+      "dim": "json",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "correct": true
+      },
+      "input_tokens": 105,
+      "output_tokens": 26,
+      "latency_sec": 0.866,
+      "answer": "```python\nimport re\n\ndef extract(s):\n    return re.findall(r'id=(\\d+)', s)\n```"
+    },
+    {
+      "task_id": "F1",
+      "dim": "findbug",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": false,
+      "checks": {
+        "identifies_indent": false,
+        "mentions_return": true
+      },
+      "input_tokens": 159,
+      "output_tokens": 196,
+      "latency_sec": 2.803,
+      "answer": "**根因**：`raise` 被错误地放进了 `for` 循环内的 `else` 分支。`else` 属于 `if`，不是 `for`，所以只要第一个元素不匹配，就会立即抛异常，而不是继续遍历。\n\n**触发场景**：目标用户不是 `users` 列表的第一个元素（例如 `users=[{'name':'a'},{'name':'b'}]`，调用 `find_user(users,'b')`）。\n\n**后果**：即使目标用户存在于列表中，也会抛出 `LookupError`；查找实际只能命中第一个元素，函数行为错误。\n\n**最小修复**：删除循环内的 `else: raise ...`，保留循环后的 fallback：\n\n```python\ndef find_user(users, name):\n    for u in users:\n        if u['name'] == name:\n            return u\n    raise LookupError(f'user not found: {name}')\n```"
+    },
+    {
+      "task_id": "F2",
+      "dim": "findbug",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "identifies_default": true,
+        "mentions_shared": true,
+        "gives_fix": true
+      },
+      "input_tokens": 151,
+      "output_tokens": 368,
+      "latency_sec": 4.634,
+      "answer": "**根因**：`make_profile` 里 `add_tag(tags=[], tag='new')` 每次调用都新建一个空列表，所以 `add_tag` 的 `if tag not in tags` 判断永远为真，`'new'` 总会被追加。这本身不是 bug——问题在于 `add_tag` 的默认参数/调用方式让\"去重\"逻辑形同虚设，且 `tags=[]` 作为可变默认值写法在别处复用时会踩坑。\n\n更准确地说，这段代码里**真正的 bug 是 `add_tag` 的 `tags` 参数没有默认值，但调用方传了 `tags=[]`**——这没问题。真正的问题：`make_profile` 每次返回的 `profile['tags']` 都是 `['new']`，无法反映已有标签，且如果 `add_tag` 被改成 `def add_tag(tags=[], tag=...)` 就会产生可变默认参数共享 bug。\n\n**触发场景**：调用 `make_profile('x')` 多次，或期望 profile 携带调用方已有的 tags 时——每次都得到全新的 `['new']`，已有标签丢失。\n\n**后果**：标签去重/累积逻辑失效，profile 的 tags 永远是 `['new']`。\n\n**最小修复**：让 `make_profile` 接受并传入已有 tags：\n\n```python\ndef make_profile(name, tags=None):\n    profile = {'name': name, 'tags': add_tag(tags if tags is not None else [], tag='new')}\n    return profile\n```\n\n（若问题仅指 `add_tag` 本身，则它没有 bug；bug 在调用方硬编码 `tags=[]`。）"
+    },
+    {
+      "task_id": "T1",
+      "dim": "instruct",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "pure_json": true,
+        "key_ok": true
+      },
+      "input_tokens": 94,
+      "output_tokens": 6,
+      "latency_sec": 0.636,
+      "answer": "{\"status\": \"ok\"}"
+    },
+    {
+      "task_id": "T2",
+      "dim": "instruct",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "count": true,
+        "prefix": true,
+        "field_order": true
+      },
+      "input_tokens": 121,
+      "output_tokens": 17,
+      "latency_sec": 0.736,
+      "answer": "1. name=张三\n2. age=28\n3. city=杭州"
+    },
+    {
+      "task_id": "L1",
+      "dim": "longctx",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": false,
+      "checks": {
+        "count": false,
+        "start": false,
+        "constraint_words": false
+      },
+      "input_tokens": 1686,
+      "output_tokens": 4,
+      "latency_sec": 0.641,
+      "answer": "用户1，长"
+    },
+    {
+      "task_id": "L2",
+      "dim": "longctx",
+      "model": "deepseek-v4-1-flash-economy-261017",
+      "passed": true,
+      "checks": {
+        "root": true,
+        "fields": true
+      },
+      "input_tokens": 134,
+      "output_tokens": 51,
+      "latency_sec": 0.936,
+      "answer": "{\"total\": 10, \"items\": [{\"name\": \"苹果\", \"qty\": 3}, {\"name\": \"香蕉\", \"qty\": 5}, {\"name\": \"橙子\", \"qty\": 2}]}"
+    }
+  ]
+}

@@ -41,7 +41,7 @@ B3_HINT = (
 
 
 def run_one(client, model, bug_id, question, group, snippet, semantic_layer,
-            extra_instruction: str = ""):
+            extra_instruction: str = "", thinking: str = "disabled"):
     from experiments.runtime import SYSTEM_PROMPT
     prompt = build_prompt(question, snippet, semantic_layer)
     if extra_instruction:
@@ -54,7 +54,7 @@ def run_one(client, model, bug_id, question, group, snippet, semantic_layer,
             {"role": "user", "content": prompt},
         ],
         temperature=0,
-        extra_body={"thinking": {"type": "disabled"}},
+        extra_body={"thinking": {"type": thinking}},
     )
     latency = time.monotonic() - started
     answer = resp.choices[0].message.content or ""
@@ -100,6 +100,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="", help="覆盖 .env 的 ARK_MODEL")
     parser.add_argument("--label", default="realbugs", help="结果文件名标签")
+    parser.add_argument("--groups", default="A,B2,B,B3", help="逗号分隔的实验组")
+    parser.add_argument("--thinking", default="disabled", choices=("disabled", "enabled"),
+                        help="thinking 开关（火山方舟 extra_body）")
     args = parser.parse_args()
 
     client, model = make_client()
@@ -110,16 +113,17 @@ def main() -> int:
     layer_stats = stats()
 
     print(f"[realbugs] model={model} bugs={len(REAL_BUGS)} groups=A/B2/B/B3")
+    groups = tuple(g.strip().upper() for g in args.groups.split(",") if g.strip())
     print(f"[语义层] chars={len(layer)} bare_chars={len(bare)}")
 
     results = []
     for bug in REAL_BUGS:
         question = QUESTIONS[bug.bug_id]
-        for group in ("A", "B2", "B", "B3"):
+        for group in groups:
             sem = {"A": None, "B2": bare, "B": layer, "B3": layer}[group]
             hint = B3_HINT if group == "B3" else ""
             raw = run_one(client, model, bug.bug_id, question, group, bug.snippet, sem,
-                          extra_instruction=hint)
+                          extra_instruction=hint, thinking=args.thinking)
             results.append(raw)
             print(f"[{group}] {bug.bug_id}({bug.difficulty}): "
                   f"{'PASS' if raw.passed else 'FAIL'} "
@@ -130,6 +134,7 @@ def main() -> int:
         layer_stats={
             "compact_chars": len(layer), "bare_chars": len(bare),
             "task_set": "realbugs-v1",
+            "thinking": args.thinking,
         },
     )
     summary = compare_groups([r.to_record() for r in results])
