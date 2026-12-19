@@ -38,17 +38,20 @@ ailang：面向 AI 读写的外挂式语义语言，以 AI 为第一读者/作�
 ## 模型矩阵实验 day2 晚（2026-12-19）
 - 可用 7 模型探测确认；deepseek economy 与标准版**同权重**（官方），后续不必双测；画像题（tasks_profile.py 10 题）5 模型全满分无区分度，弃用为正式基准但代码保留。 @2026-12-19
 - 模型定位（外部调研）：deepseek-v4-1-flash-261214=552B MoE 短任务强/长视野弱；glm-5-4=Loop Transformer 旗舰编码 71；doubao-lite=无独立评测能力未知。详见 `experiments/results/day2-model-matrix-report.md`。 @2026-12-19
-- **explore-v1 旧 4 题基准：A 0% → B2 75% → B 100%**（已被 explore2 扩题版取代，见下）。 @2026-12-19
+- **explore-v1 扩题固化完成（explore2）：10 题 × 2 轮 × 3 组，A 0% < B2 < B ≈ 100% 跨模型稳定复现**。glm-5-4: A 0/20, B2 16/20 (80%), B 20/20；ds-261214: A 0/20, B2 11/20 (55%), B 19/20 (95%)。B−B2 增量可归因：裸清单推不出依赖边/异常继承/缓存命中后校验。doubao 未跑（账号限额）。报告 `experiments/results/explore2-report.md`。 @2026-12-20
 - B3 定向提示 glm 5/5（修复 R5）vs doubao day1 负迁移——契约提示价值与模型能力**分形态**非单调负相关；强模型不被带偏且受益。 @2026-12-19
 - deepseek-261214 realbugs 全对（关 thinking 也全对），开 thinking 反而 B 组掉 1 题、token ×4.5——**生产配置应关 thinking**；该模型基座过强不适合做语义实验载体，首选 glm/doubao。 @2026-12-19
 - 工具：run_realbugs.py 加 --groups/--thinking；run_explore.py 加 --rounds。 @2026-12-19
 
-## explore2 扩题固化（2026-12-20 凌晨）
-- **explore-v1 扩到 10 题 × 2 轮 × 3 组，结论固化：A 0% < B2 < B ≈ 100% 跨模型稳定复现**。glm-5-4: A 0/20, B2 16/20 (80%), B 20/20 (100%)；ds-261214: A 0/20, B2 11/20 (55%), B 19/20 (95%)。doubao 未跑：账号「安全体验模式」限额暂停（429），恢复需控制台调整。报告 `experiments/results/explore2-report.md`。 @2026-12-20
-- B−B2 增量可归因：B2 失败题（E5/E7/E10 等）失败模式=裸清单推不出依赖边/异常继承/缓存命中后校验行为；完整语义层的依赖+契约描述提供这些机制信息。B 组 Token 成本约 B2 的 2.5–3 倍。 @2026-12-20
-- 判定器坑：词表判定要防「答对但措辞不在词表」假阴性——E7 曾因词表缺「不会发出/请求不会」误判 ds-B；改词表后必须对已有结果重判（rejudge）。E9 ds-B 诚实答「不知道」是真阴性（语义层确实没记录 upper 细节），保留作为语义层信息量度量。 @2026-12-20
-- 全量测试 139 passed（118 + explore 新题 12 + 其它）。commit d8b9c38。 @2026-12-20
-- 下一步：「多瑕疵选最严重」题型（N4 型）扩做；测「快」（多轮 agent 探索轮次）；doubao 恢复后补跑 explore2。 @2026-12-20
+## multibugs(M4) 多瑕疵选最严重 + 新额度模型对比（2026-12-20 凌晨）
+- N4 型扩做完成：`multibugs.py` 4 题（M1=sqlite OOB 重 build/M2=PASV 信任/M3=SM2 长度/M4=整数溢出），每题 2-3 个真实瑕疵，判定只认最严重项。12 单测，全量 151 passed。报告 `experiments/results/multibugs-report.md`。 @2026-12-20
+- M4 结果（4 题×3 组×2 轮）：**ds-261214 = coze-2-2-turbo 100% > doubao-2-2-turbo≈glm-5-4 88% > glm-5-3-flash 75%**。A 组 75-100%——给源码的审查任务语义层无增量甚至略负（glm-5-3-flash B 62%<A 75%），再次确认语义层收益只在 explore/盲定位。 @2026-12-20
+- N4 失败模式精确复现：glm-5-3-flash 在 M1 把「位置语义」当最严重缺陷漏掉 OOB——缺陷严重性排序是独立能力维度。 @2026-12-20
+- **M3 题有歧义**（明文膨胀 vs out 容量无验证两条可辩护路径，词表组3 过宽都放行），区分度部分来自题目；下轮改题干消歧义。 @2026-12-20
+- 新可用额度模型（已冒烟）：`doubao-seed-2-2-turbo-261215`、`coze-2-2-turbo-261215`、`glm-5-3-flash-260828`（均方舟，未激活的还有 kimi-k3-1-pro/doubao-2-1-pro/turbo/qwen3-32b/glm-4-5-air）。doubao-lite 账号安全体验模式限额暂停仍未恢复。 @2026-12-20
+- 模型特性（外部核实）：coze-2-2-turbo=Coze 首款企业编码模型，与 Seed-2.2-turbo 同价同规格 1M ctx ¥3/¥15（Arena WebDev 1672 第 25，MathBench 29.8/29.1，Hard=0）；glm-5-3-flash=320B/18B 混合注意力开源（官方称接近 Opus 4.8，本工作区实测缺陷排序最弱）。画像题 3 新模型全 10/10，无区分度正式退役。 @2026-12-20
+- **语义层错配干扰发现**：语义层是 tg-search 的而代码是 C 时，coze 直接答「不知道」，ds/glm 鲁棒——语义层需带适用范围元数据（ailang 设计启示）。 @2026-12-20
+- 下一步：M3 修题消歧义；explore2 的 doubao 补跑（等账号恢复）；测「快」（多轮 agent 探索轮次）。 @2026-12-20
 ## realbugs2 混淆重建基准（2026-12-20 凌晨）
 - 按用户要求避开 Linux 内核（上下文重）；选 5 个单函数自洽权威漏洞（curl×2/libssh2/sqlite/openssl）做**标识符混淆重建**防背题，判定只看机制不看 CVE 名；防背题/防泄露 9 单测。 @2026-12-20
 - 结果（重判 N2 词表后）：ds-261214 A4/B2 5/B5/B3 5（B2 最佳性价比 6671tok）；glm A4/B2 4/B5/B3 4（N4 恒败）；doubao 2-3/5 垫底。完整报告 `experiments/results/realbugs2-report.md`。 @2026-12-20
