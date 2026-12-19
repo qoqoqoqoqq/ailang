@@ -1,0 +1,152 @@
+{
+  "label": "profile2",
+  "model": "coze-2-2-turbo-261215",
+  "thinking": "disabled",
+  "created_utc": "20261219T164824Z",
+  "results": [
+    {
+      "task_id": "C1",
+      "dim": "code",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 149,
+      "output_tokens": 46,
+      "latency_sec": 1.774,
+      "answer": "```python\ndef dedup(lines):\n    result = []\n    for line in lines:\n        if not result or result[-1] != line:\n            result.append(line)\n    return result\n```"
+    },
+    {
+      "task_id": "C2",
+      "dim": "code",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "case[10, 9, 2]": true,
+        "case[2, 2, 2]": true,
+        "case[]": true,
+        "case[1, 3, 6]": true
+      },
+      "input_tokens": 134,
+      "output_tokens": 115,
+      "latency_sec": 1.998,
+      "answer": "```python\ndef lis(nums):\n    tails = []\n    for x in nums:\n        lo, hi = 0, len(tails)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if tails[mid] < x:\n                lo = mid + 1\n            else:\n                hi = mid\n        if lo == len(tails):\n            tails.append(x)\n        else:\n            tails[lo] = x\n    return len(tails)\n```"
+    },
+    {
+      "task_id": "J1",
+      "dim": "json",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "functional": true,
+        "correct": true
+      },
+      "input_tokens": 146,
+      "output_tokens": 114,
+      "latency_sec": 3.435,
+      "answer": "```python\nimport ast\nimport json\n\n\ndef fix(s):\n    \"\"\"Parse Python-style literals or standard JSON and return a dict.\"\"\"\n    if isinstance(s, bytes):\n        s = s.decode(\"utf-8\")\n\n    try:\n        value = json.loads(s)\n    except (json.JSONDecodeError, TypeError):\n        value = ast.literal_eval(s)\n\n    if not isinstance(value, dict):\n        raise ValueError(\"top-level JSON value must be an object/dict\")\n\n    return value\n```"
+    },
+    {
+      "task_id": "J2",
+      "dim": "json",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "correct": true
+      },
+      "input_tokens": 139,
+      "output_tokens": 27,
+      "latency_sec": 2.251,
+      "answer": "```python\nimport re\n\ndef extract(s):\n    return re.findall(r'id=(\\d+)', s)\n```"
+    },
+    {
+      "task_id": "F1",
+      "dim": "findbug",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "identifies_indent": true,
+        "mentions_early_exit": true
+      },
+      "input_tokens": 201,
+      "output_tokens": 182,
+      "latency_sec": 2.884,
+      "answer": "根因：`else` 与 `if u['name'] == name` 配对，导致只检查第一个用户；第一个用户不匹配时立即抛出 `LookupError`，而不是继续遍历。\n\n触发场景：目标用户不在 `users` 的第一个位置，且第一个用户存在 `'name'` 键。\n\n后果：即使后面的用户中存在目标用户，也会错误地抛出 `LookupError`，无法找到该用户。\n\n最小修复：删除 `else` 及其 `raise`，让循环继续；保留循环后的 `raise` 作为未找到时的处理：\n\n```python\ndef find_user(users, name):\n    for u in users:\n        if u['name'] == name:\n            return u\n    raise LookupError(f'user not found: {name}')  # fallback\n```"
+    },
+    {
+      "task_id": "F2",
+      "dim": "findbug",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "identifies_default": true,
+        "mentions_shared": true,
+        "gives_fix": true
+      },
+      "input_tokens": 192,
+      "output_tokens": 264,
+      "latency_sec": 3.569,
+      "answer": "这段代码里**没有明显的功能 bug**：\n\n- `add_tag(tags, tag)` 在 `tag` 不存在时追加，最后返回 `tags`，逻辑正确。\n- `make_profile(name)` 每次调用都会通过 `tags=[]` 新建一个列表，因此不同 `profile` 不会共享 `tags`，不存在可变默认参数共享问题。\n- 返回的 `profile` 结构为 `{'name': name, 'tags': ['new']}`。\n\n如果预期行为是支持自定义标签，那么当前问题是：`make_profile` 把标签硬编码为 `'new'`，且没有接收 `tags` 参数。触发场景是调用方想创建带其他标签的 profile；后果是无法通过 `make_profile` 指定标签。\n\n最小修复是给 `make_profile` 增加可选参数，并继续在函数内部创建新列表：\n\n```python\ndef make_profile(name, tag='new', tags=None):\n    if tags is None:\n        tags = []\n    profile = {'name': name, 'tags': add_tag(tags=tags, tag=tag)}\n    return profile\n```\n\n但如果需求只是固定添加 `'new'`，则原代码无需修复。"
+    },
+    {
+      "task_id": "T1",
+      "dim": "instruct",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "pure_json": true,
+        "key_ok": true
+      },
+      "input_tokens": 127,
+      "output_tokens": 6,
+      "latency_sec": 1.594,
+      "answer": "{\"status\": \"ok\"}"
+    },
+    {
+      "task_id": "T2",
+      "dim": "instruct",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "count": true,
+        "prefix": true,
+        "field_order": true
+      },
+      "input_tokens": 157,
+      "output_tokens": 18,
+      "latency_sec": 1.836,
+      "answer": "1. name=张三\n2. age=28\n3. city=杭州"
+    },
+    {
+      "task_id": "L1",
+      "dim": "longctx",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "user_ok": true,
+        "len_ok": true
+      },
+      "input_tokens": 1928,
+      "output_tokens": 5,
+      "latency_sec": 1.634,
+      "answer": "用户1，长。"
+    },
+    {
+      "task_id": "L2",
+      "dim": "longctx",
+      "model": "coze-2-2-turbo-261215",
+      "passed": true,
+      "checks": {
+        "root": true,
+        "fields": true
+      },
+      "input_tokens": 169,
+      "output_tokens": 37,
+      "latency_sec": 1.554,
+      "answer": "{\"total\":10,\"items\":[{\"name\":\"苹果\",\"qty\":3},{\"name\":\"香蕉\",\"qty\":5},{\"name\":\"橙子\",\"qty\":2}]}"
+    }
+  ]
+}
