@@ -96,11 +96,15 @@ def judge(task_id: str, answer: str) -> bool:
         reason_ok = "120" in a
         return fields_ok and values_ok and range_ok and category_ok and reason_ok
     if task_id == "T3":
-        # "抛异常"是正确答案；"返回空串"只有在表达"不是返回空串/不返回空串"时才允许。
+        # "抛异常"是正确答案；"返回空串"只有在表达否定（不/并非/而非）时才允许。
         raises = any(w in a for w in ("抛", "异常", "raise"))
-        empty_as_answer = "返回空串" in a and not any(
-            neg in a for neg in ("不返回空串", "不是返回空串", "并非返回空串", "而非返回空串")
+        negates_empty = any(
+            neg in a for neg in (
+                "不返回空串", "不是返回空串", "并非返回空串", "而非返回空串",
+                "而非直接返回", "而不是返回空串", "并不会返回空串",
+            )
         )
+        empty_as_answer = "返回空串" in a and not negates_empty
         consequence = ("缓存" in a) and ("永久" in a or "污染" in a or "空" in a)
         return raises and not empty_as_answer and consequence
     if task_id == "T4":
@@ -118,6 +122,67 @@ def judge(task_id: str, answer: str) -> bool:
             ("parse_quality",),
         ]
         return all(any(p in a for p in group) for group in pairs)
+    # ── 扩展任务 T6-T15 ──────────────────────────────────────────────────
+    if task_id == "T6":
+        # 两个继承关系 + 核心区别（一个发了请求被限流，一个没发请求本地拦截）
+        inherits = _contains_all(a, "PhoneAiRateLimited", "PhoneAiError")
+        budget = ("CloudAiBudgetExhausted" in a) and (
+            "RateLimited" in a or "PhoneAiRateLimited" in a
+        )
+        diff = ("配额" in a or "预算" in a) and any(
+            w in a for w in ("没发", "不发", "未发", "根本不", "根本没有", "没有发出", "不发出")
+        )
+        return inherits and budget and diff
+    if task_id == "T7":
+        # 题目已给出 make_key，回答参数构成即可：两类键的第一参数 review/channel
+        # + 内容（build_prompt(item) 或 title/about）。
+        kinds = ("review" in a.lower()) and ("channel" in a.lower())
+        content = ("build_prompt" in a) or (("title" in a) and ("about" in a))
+        return kinds and content
+    if task_id == "T8":
+        raises = any(w in a for w in ("抛", "异常", "raise", "PhoneAiError"))
+        reason = ("污染" in a or "瞎猜" in a or "误判" in a or "保守" in a or "未知" in a)
+        return raises and reason
+    if task_id == "T9":
+        return (
+            ("400" in a) and ("1200" in a)
+            and ("member_count" in a) and ("int" in a.lower())
+            and ("risk_hints" in a) and ("8" in a)
+        )
+    if task_id == "T10":
+        return (
+            ("zh" in a.lower() or "中文" in a)
+            and ("600" in a)
+            and ("截断" in a) and ("报错" not in a.replace("不是报错", "").replace("而非报错", ""))
+        )
+    if task_id == "T11":
+        # 核心考点：确认偏误 + 不喂规则侧风险信号（risk_hints / risk_category）。
+        signal = "risk_hints" in a or "risk_category" in a or "规则分类" in a
+        prompt = "SYSTEM_PROMPT" in a or "build_prompt" in a or "prompt" in a.lower()
+        return signal and prompt and "确认偏误" in a
+    if task_id == "T12":
+        cats = _contains_all(a, "NEWS", "PROMO", "RESOURCE", "TECH", "FINANCE", "SOCIAL", "ADULT", "OTHER")
+        upper = ("upper" in a.lower() or "大写" in a or "转换" in a) and ("接受" in a or "识别" in a or "合法" in a)
+        return cats and upper
+    if task_id == "T13":
+        return (
+            ("source" in a.lower())
+            and ("省略" in a or "不发送" in a or "不带" in a or "整个字段" in a)
+            and ("空串" in a or "空值" in a or '""' in a or "误导" in a)
+        )
+    if task_id == "T14":
+        return (
+            ("垃圾广告" in a) and ("正常咨询" in a)
+            and ("1" in a and "score" in a)
+            and ("low_quality" in a or "低质" in a)
+            and ("ok" in a.lower() or "正常" in a)
+        )
+    if task_id == "T15":
+        return (
+            _contains_all(a, "_fallback_or_raise", "_call_cloud")
+            and ("超时" in a or "Timeout" in a)
+            and ("都" in a or "三" in a or "是" in a)
+        )
     raise KeyError(task_id)
 
 
@@ -143,6 +208,17 @@ def located_expected(task_id: str) -> frozenset[str]:
         "T5": ["classify_risky", "classify_review", "classify_channel", "translate_text",
                "classify_quality", "parse_decision", "parse_channel_category",
                "_parse_translation", "parse_quality"],
+        "T6": ["PhoneAiRateLimited", "PhoneAiError", "CloudAiBudgetExhausted"],
+        "T7": ["classify_review", "classify_channel", "make_key", "build_prompt"],
+        "T8": ["parse_quality", "PhoneAiError", "QualityDecision"],
+        "T9": ["build_prompt", "risk_hints", "member_count"],
+        "T10": ["TRANSLATE_TARGET", "MAX_TRANSLATE_CHARS", "translate_text"],
+        "T11": ["classify_risky", "_classify_review_uncached", "SYSTEM_PROMPT", "build_prompt"],
+        "T12": ["parse_channel_category", "_CHANNEL_CATEGORIES"],
+        "T13": ["translate_text", "source", "_translate_prompt"],
+        "T14": ["parse_quality", "QualityDecision", "quality_score"],
+        "T15": ["classify_risky", "classify_channel", "translate_text",
+                "_fallback_or_raise", "_call_cloud"],
     }
     return frozenset(pools[task_id])
 

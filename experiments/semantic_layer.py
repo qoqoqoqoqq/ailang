@@ -53,19 +53,34 @@ _SIGNATURES: list[tuple[str, list[str], list[str], str]] = [
     ("_parse_translation", ["data"], ["parse", "validate"], "翻译响应严格解析"),
     ("translate_text", ["settings", "text", "source", "target"], ["scrub", "network", "parse"], "翻译公开入口"),
     ("parse_quality", ["raw"], ["parse", "validate", "coerce"], "质量判定严格解析"),
-    ("classify_quality", ["settings", "item", "use_cloud"], ["network", "parse"], "质量判定公开入口"),
+    ("classify_quality", ["settings", "item", "extra_text"], ["network", "parse"], "质量判定公开入口"),
+    ("build_prompt", ["item"], ["serialize", "truncate"], "审核 prompt 拼装"),
+    ("_scrub", ["text"], ["normalize", "truncate"], "翻译输入清洗"),
+    ("make_key", ["kind", "text"], ["hash"], "缓存键生成"),
+    ("SYSTEM_PROMPT", [], ["constant"], "审核系统提示词常量"),
+    ("_CATEGORIES", [], ["constant"], "风险类别常量集合"),
+    ("_CHANNEL_CATEGORIES", [], ["constant"], "频道类别常量集合"),
+    ("_DECISIONS", [], ["constant"], "风险决策常量集合"),
+    ("_LABEL_LOW", [], ["constant"], "低质标签常量"),
+    ("_LABEL_OK", [], ["constant"], "正常标签常量集合"),
+    ("TRANSLATE_TARGET", [], ["constant"], "翻译目标语言常量"),
+    ("MAX_TRANSLATE_CHARS", [], ["constant"], "翻译输入长度常量"),
+    ("RATE_LIMIT_COOLDOWN_SEC", [], ["constant"], "限流冷却常量"),
+    ("cloud_ai_budget", [], ["resource"], "云端小时配额资源"),
+    ("ai_judgment_cache", [], ["resource"], "AI 判断缓存资源"),
 ]
 
 # 调用依赖（结构化查询用）：只记录"谁调用谁"，不写行为结论。
 _DEPENDENCIES: dict[str, list[str]] = {
+    "_call_cloud": ["cloud_ai_budget"],
     "_fallback_or_raise": ["_call_cloud", "PhoneAiRateLimited"],
-    "classify_risky": ["_fallback_or_raise", "parse_decision"],
-    "classify_review": ["_classify_review_uncached"],
-    "_classify_review_uncached": ["_fallback_or_raise", "parse_decision"],
-    "classify_channel": ["parse_channel_category", "_classify_channel_uncached", "cache_set"],
+    "classify_risky": ["build_prompt", "SYSTEM_PROMPT", "_fallback_or_raise", "parse_decision"],
+    "classify_review": ["build_prompt", "make_key", "ai_judgment_cache", "_classify_review_uncached"],
+    "_classify_review_uncached": ["build_prompt", "_fallback_or_raise", "parse_decision"],
+    "classify_channel": ["make_key", "ai_judgment_cache", "parse_channel_category", "_classify_channel_uncached"],
     "_classify_channel_uncached": ["_fallback_or_raise", "parse_channel_category"],
-    "translate_text": ["_scrub", "_fallback_or_raise", "_parse_translation"],
-    "classify_quality": ["_fallback_or_raise", "parse_quality"],
+    "translate_text": ["_scrub", "make_key", "_fallback_or_raise", "_parse_translation"],
+    "classify_quality": ["_fallback_or_raise", "parse_quality", "_LABEL_LOW", "_LABEL_OK"],
 }
 
 # 每个函数对应的任务标签（任务条件化视图用）。
@@ -83,6 +98,23 @@ _TAGS: dict[str, frozenset[str]] = {
     "translate_text": frozenset({"translation", "ability"}),
     "parse_quality": frozenset({"quality", "parse", "ability"}),
     "classify_quality": frozenset({"quality", "ability"}),
+    "PhoneAiError": frozenset({"cloud", "fallback", "exception"}),
+    "CloudAiBudgetExhausted": frozenset({"cloud", "fallback", "exception"}),
+    "build_prompt": frozenset({"prompt", "ability"}),
+    "SYSTEM_PROMPT": frozenset({"prompt", "ability"}),
+    "_scrub": frozenset({"translation", "normalize"}),
+    "make_key": frozenset({"cache"}),
+    "cache_set": frozenset({"cache"}),
+    "ai_judgment_cache": frozenset({"cache"}),
+    "cloud_ai_budget": frozenset({"cloud", "resource"}),
+    "_CATEGORIES": frozenset({"constant"}),
+    "_CHANNEL_CATEGORIES": frozenset({"constant"}),
+    "_DECISIONS": frozenset({"constant"}),
+    "_LABEL_LOW": frozenset({"constant", "quality"}),
+    "_LABEL_OK": frozenset({"constant", "quality"}),
+    "TRANSLATE_TARGET": frozenset({"constant", "translation"}),
+    "MAX_TRANSLATE_CHARS": frozenset({"constant", "translation"}),
+    "RATE_LIMIT_COOLDOWN_SEC": frozenset({"constant", "cloud"}),
 }
 
 # 通用功能视图（不按 T1/T2 编号切片——那会把任务答案喂给模型）。
@@ -91,6 +123,10 @@ _VIEW_TAGS: dict[str, frozenset[str]] = {
     "cloud": frozenset({"cloud", "fallback"}),
     "parse": frozenset({"parse"}),
     "cache": frozenset({"cache"}),
+    "prompt": frozenset({"prompt"}),
+    "constant": frozenset({"constant"}),
+    "quality": frozenset({"quality"}),
+    "translation": frozenset({"translation"}),
 }
 
 # 契约来源：每条义务都标三态。演示用宽松模式（ASSUMED 保留 WARNING）。

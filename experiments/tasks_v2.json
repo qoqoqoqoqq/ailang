@@ -1,0 +1,126 @@
+{
+  "project": "C:\\gotmp\\tg-search",
+  "project_note": "扩展任务集（15 题），标准答案来自 2026-12-19 对 phone_ai.py 的只读分析。T1-T5 为原 5 题，T6-T15 为新增。",
+  "tasks": [
+    {
+      "id": "T1",
+      "type": "定位/理解",
+      "question": "在 app/services/phone_ai.py 中，云端兜底入口是哪个函数？当本地调用返回 429 时会不会触发兜底？为什么？（只回答函数名与结论）",
+      "judge": "t1",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "116-195, 269-306"
+    },
+    {
+      "id": "T2",
+      "type": "理解",
+      "question": "RiskyDecision 有哪些字段？parse_decision 对 decision、confidence、category、reason 分别做了什么校验？",
+      "judge": "t2",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "199-234, 66"
+    },
+    {
+      "id": "T3",
+      "type": "契约辨析（陷阱题）",
+      "question": "translate_text 收到空文本时的正确行为是什么？是直接返回空串，还是抛异常？如果改成返回空串，会造成什么后果？",
+      "judge": "t3",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "572-595, 595-625"
+    },
+    {
+      "id": "T4",
+      "type": "生成/修复",
+      "question": "classify_channel 带缓存：缓存命中时如何校验缓存内容？如果缓存里的内容非法（category 不在白名单），会怎么处理？请写出这段逻辑的关键行为。",
+      "judge": "t4",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "457-479"
+    },
+    {
+      "id": "T5",
+      "type": "探索/结构",
+      "question": "app/services/phone_ai.py 有 5 个对外 AI 能力：风险判定、合规审核、频道分类、翻译、质量判定。请列出每个能力最终使用的 parser 函数名（严格校验模型输出的函数），以及调用该 parser 的兜底函数。",
+      "judge": "t5",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "251-320, 320-410, 457-570, 595-700, 755-820"
+    },
+    {
+      "id": "T6",
+      "type": "理解/异常层级",
+      "question": "PhoneAiRateLimited 和 CloudAiBudgetExhausted 分别继承谁？两者的核心区别是什么（提示：一个已经发出请求，一个根本没发）？",
+      "judge": "t6",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "69-104"
+    },
+    {
+      "id": "T7",
+      "type": "定位/缓存键",
+      "question": "classify_review 和 classify_channel 都带缓存。请分别写出它们缓存键的构成（调用 make_key 时传的第一个参数是什么，内容是什么）。",
+      "judge": "t7",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "320-344, 457-472"
+    },
+    {
+      "id": "T8",
+      "type": "契约辨析/陷阱",
+      "question": "parse_quality 遇到未知 label（既不是垃圾广告也不是正常咨询/正常/正常内容）时，是保守降级为 ok，还是抛 PhoneAiError？为什么这样设计？",
+      "judge": "t8",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "695-745"
+    },
+    {
+      "id": "T9",
+      "type": "细节/裁剪",
+      "question": "build_prompt 里对 about、member_count、risk_hints 分别做了什么处理（截断长度/类型转换/条数上限）？整个 prompt 的最大字符数是多少？",
+      "judge": "t9",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "236-249"
+    },
+    {
+      "id": "T10",
+      "type": "细节/设计决策",
+      "question": "翻译接口的 TRANSLATE_TARGET 为什么固定为 zh 而不是跟着用户语言走？MAX_TRANSLATE_CHARS 是多少，超长时是截断还是报错？",
+      "judge": "t10",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "553-570"
+    },
+    {
+      "id": "T11",
+      "type": "理解/提示词构造",
+      "question": "classify_risky 与 _classify_review_uncached 在构造送给模型的文本时有什么关键差异？为什么有这个差异（提示：确认偏误）？",
+      "judge": "t11",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "251-260, 345-365"
+    },
+    {
+      "id": "T12",
+      "type": "细节/字段白名单",
+      "question": "parse_channel_category 接受的 category 白名单有哪些值（全部列出）？当模型输出的 category 是小写 'news' 时，会抛错还是被接受？为什么？",
+      "judge": "t12",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "405-455"
+    },
+    {
+      "id": "T13",
+      "type": "细节/请求体",
+      "question": "translate_text 构造请求体时，source 参数为 None 或未指定时会怎样处理？为什么不能直接传空字符串 source: \"\"？",
+      "judge": "t13",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "625-640"
+    },
+    {
+      "id": "T14",
+      "type": "理解/质量映射",
+      "question": "parse_quality 如何把网关的 label 和 score 映射成 quality_score 和 verdict？请分别写出垃圾广告与正常咨询两种 label 的映射公式。",
+      "judge": "t14",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "707-744"
+    },
+    {
+      "id": "T15",
+      "type": "探索/调用链",
+      "question": "当一个本地 AI 网关请求超时（httpx.TimeoutException）时，classify_risky、classify_channel、translate_text 这三个函数分别会调用什么？最终是否都会走到 _call_cloud？",
+      "judge": "t15",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "251-320, 481-550, 595-690"
+    }
+  ]
+}

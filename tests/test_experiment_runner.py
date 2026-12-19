@@ -54,3 +54,81 @@ def test_located_expected_is_frozen_and_nonempty():
     for tid in ("T1", "T2", "T3", "T4", "T5"):
         pool = located_expected(tid)
         assert pool and isinstance(pool, frozenset)
+
+
+# ── 扩展任务 T6-T15 判定器测试 ───────────────────────────────────────────────
+
+def test_judge_t6_exception_hierarchy():
+    good = ("PhoneAiRateLimited 继承 PhoneAiError；CloudAiBudgetExhausted 继承 "
+            "PhoneAiRateLimited。区别：CloudAiBudgetExhausted 是本地配额拦截，根本没有发出请求；"
+            "RateLimited 是平台返回 429。")
+    assert judge("T6", good)
+    assert not judge("T6", "两者都继承 PhoneAiError，没区别")
+
+
+def test_judge_t7_cache_keys():
+    good = "classify_review 用 make_key('review', build_prompt(item))；classify_channel 用 make_key('channel', title, about)。"
+    assert judge("T7", good)
+    # 不写 make_key 函数名、只描述参数构成也应通过（题目已给出函数名）
+    assert judge("T7", "classify_review 第一个参数是 'review'，内容是 build_prompt(item)；"
+                       "classify_channel 第一个参数是 'channel'，内容是 title 和 about。")
+    assert not judge("T7", "不知道")
+
+
+def test_judge_t8_unknown_label_raises():
+    good = "parse_quality 遇到未知 label 抛 PhoneAiError，保守处理避免瞎猜污染建议表。"
+    assert judge("T8", good)
+    assert not judge("T8", "未知 label 降级为 ok")
+
+
+def test_judge_t9_build_prompt_details():
+    good = "about 截断到 400 字，member_count 转 int，risk_hints 最多 8 条，整体 prompt ≤1200 字符。"
+    assert judge("T9", good)
+    assert not judge("T9", "about 不截断")
+
+
+def test_judge_t10_translate_constants():
+    good = "TRANSLATE_TARGET 固定 zh（中文用户，缓存跨用户），MAX_TRANSLATE_CHARS=600，超长截断而非报错。"
+    assert judge("T10", good)
+    assert not judge("T10", "跟随用户语言")
+
+
+def test_judge_t11_prompt_difference():
+    good = ("classify_risky 用 SYSTEM_PROMPT + build_prompt；_classify_review_uncached 只用 build_prompt，"
+            "不喂 risk_category，避免确认偏误。")
+    assert judge("T11", good)
+    good2 = ("classify_risky 拼 prompt 时喂给模型 risk_hints；"
+             "_classify_review_uncached 刻意不喂，避免确认偏误。")
+    assert judge("T11", good2)
+    assert not judge("T11", "两者完全一样")
+
+
+def test_judge_t12_channel_categories():
+    good = ("白名单 NEWS/PROMO/RESOURCE/TECH/FINANCE/SOCIAL/ADULT/OTHER。小写 news 会先 upper() 转成大写再校验，所以会被接受。")
+    assert judge("T12", good)
+    assert not judge("T12", "只有 NEWS 一个")
+
+
+def test_judge_t13_source_omitted():
+    good = "source 为 None 时整个字段不发送（省略），不能传空串 source:\"\"，因为空串会被 Pydantic 当成有 source 但为空，误导模型。"
+    assert judge("T13", good)
+    assert not judge("T13", "传空串即可")
+
+
+def test_judge_t14_quality_mapping():
+    good = ("垃圾广告 → quality_score=1-score, verdict=low_quality；正常咨询 → quality_score=score, verdict=ok。")
+    assert judge("T14", good)
+    assert not judge("T14", "都返回 ok")
+
+
+def test_judge_t15_timeout_chain():
+    good = ("三者超时都调用 _fallback_or_raise，最终都走到 _call_cloud "
+            "（前提是云端已配置且不是 429）。")
+    assert judge("T15", good)
+    assert not judge("T15", "超时直接抛错不兜底")
+
+
+def test_extended_located_expected():
+    for tid in (f"T{i}" for i in range(6, 16)):
+        pool = located_expected(tid)
+        assert pool and isinstance(pool, frozenset), tid

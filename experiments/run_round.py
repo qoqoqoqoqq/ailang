@@ -28,7 +28,7 @@ from experiments.runtime import (
 from experiments.semantic_layer import render_compact, stats
 
 ROOT = Path(__file__).resolve().parent.parent
-TASKS_PATH = Path(__file__).resolve().parent / "tasks.json"
+TASKS_PATH = Path(__file__).resolve().parent / "tasks_v2.json"
 PHONE_AI = Path("/mnt/c/gotmp/tg-search/app/services/phone_ai.py")
 
 # 两组共用的源码片段：任务相关函数的完整实现（不含文档顶部的"兜底铁律"摘要，
@@ -37,9 +37,19 @@ PHONE_AI = Path("/mnt/c/gotmp/tg-search/app/services/phone_ai.py")
 SNIPPET_RANGES = {
     "T1": [(107, 198)],            # _cloud_configured / _call_cloud / _fallback_or_raise
     "T2": [(66, 67), (199, 235)],  # _DECISIONS / RiskyDecision / parse_decision
-    "T3": [(572, 625)],            # scrub / translate_prompt / _parse_translation / translate_text 开头
+    "T3": [(572, 640)],            # scrub / translate_prompt / _parse_translation / translate_text（含空文本抛错分支）
     "T4": [(405, 480)],            # 分类常量 / parse_channel_category / classify_channel
     "T5": [(251, 320), (320, 345), (457, 481), (595, 625), (755, 790)],
+    "T6": [(69, 104)],             # 异常类层级
+    "T7": [(320, 344), (457, 472)],  # classify_review / classify_channel 缓存键
+    "T8": [(695, 745)],            # _LABEL / QualityDecision / parse_quality
+    "T9": [(236, 249)],            # build_prompt
+    "T10": [(546, 570)],           # TRANSLATE_TARGET 理由注释 / MAX_TRANSLATE_CHARS
+    "T11": [(251, 260), (345, 365)],  # classify_risky / _classify_review_uncached 文本构造
+    "T12": [(405, 455)],           # _CHANNEL_CATEGORIES / parse_channel_category
+    "T13": [(625, 640)],           # translate_text 请求体构造
+    "T14": [(707, 744)],           # parse_quality 映射
+    "T15": [(251, 320), (481, 550), (595, 690)],  # 三个函数的超时处理
 }
 
 
