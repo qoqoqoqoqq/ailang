@@ -1,0 +1,37 @@
+# 微信开发者工具
+project.private.config.json
+.idea/
+.vscode/
+
+# 依赖（纯前端项目无需上传）
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+
+# Python venv / 缓存
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 本地临时
+*.log
+*.tmp
+
+# 本地密钥/环境变量（绝不提交）
+.env
+.env.*
+
+# 本地测试脚本（不属于小程序包，勿上传）
+test-calc.js
+test-logic.js
+test-integration.js
+verify-pdflib.js
+
+# MCP Token 安全：含真实 Token 的本地配置勿提交
+# 填写 Token 后请把 cordis.patch.yml 加入本地忽略（模板版本仍保留在仓库）
+dsh-bundles/wechat-devtools-mcp/cordis.patch.yml.local

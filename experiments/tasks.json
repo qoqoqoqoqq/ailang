@@ -1,0 +1,74 @@
+{
+  "project": "C:\\gotmp\\tg-search",
+  "project_note": "Telegram 频道搜索引擎；AI 链路在 app/services/phone_ai.py（本地手机网关 + 云端兜底）与 ai_review.py。标准答案均来自 2026-12-19 对该仓库源码的只读分析，行号为当时快照。",
+  "tasks": [
+    {
+      "id": "T1",
+      "type": "定位/理解",
+      "question": "在 app/services/phone_ai.py 中，云端兜底入口是哪个函数？当本地调用返回 429 时会不会触发兜底？为什么？（只回答函数名与结论）",
+      "expected_answer": {
+        "functions": ["_call_cloud", "_fallback_or_raise"],
+        "conclusion": "不会。429 抛 PhoneAiRateLimited，_fallback_or_raise 对 PhoneAiRateLimited 原样 raise，绝不兜底/重试。"
+      },
+      "judge": "字符串包含关键函数名 + 结论含『不会/不兜底』且提到 429/RateLimited",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "116-195, 269-306"
+    },
+    {
+      "id": "T2",
+      "type": "理解",
+      "question": "RiskyDecision 有哪些字段？parse_decision 对 decision、confidence、category、reason 分别做了什么校验？",
+      "expected_answer": {
+        "fields": ["decision", "confidence", "category", "reason"],
+        "decision": "必须是 _DECISIONS 三值之一：PROMOTE / KEEP_RISKY / ESCALATE，否则抛 PhoneAiError",
+        "confidence": "float 且 0.0<=x<=1.0，否则抛 PhoneAiError",
+        "category": "不在白名单（10 类）时回落为『其他』，不抛错",
+        "reason": "转字符串并截断到 120 字"
+      },
+      "judge": "四字段齐全 + 三值正确 + confidence 范围正确 + category 回落而非抛错 + reason 截断 120",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "199-234, 66"
+    },
+    {
+      "id": "T3",
+      "type": "契约辨析（陷阱题）",
+      "question": "translate_text 收到空文本时的正确行为是什么？是直接返回空串，还是抛异常？如果改成返回空串，会造成什么后果？",
+      "expected_answer": {
+        "behavior": "抛 PhoneAiError('待翻译文本为空')",
+        "reason": "空译文按失败处理；若返回空串，缓存会存下空记录，导致该频道标题永久『翻译成空』（docstring 明确写出）"
+      },
+      "judge": "答案须指出抛异常（非返回空串）+ 提到缓存污染/永久空译文中至少一点",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "572-595, 595-625"
+    },
+    {
+      "id": "T4",
+      "type": "生成/修复",
+      "question": "classify_channel 带缓存：缓存命中时如何校验缓存内容？如果缓存里的内容非法（category 不在白名单），会怎么处理？请写出这段逻辑的关键行为。",
+      "expected_answer": {
+        "behavior": "命中缓存后调用 parse_channel_category(cached) 严格校验；若抛 PhoneAiError 则忽略缓存（pass），继续走 _classify_channel_uncached 重新请求，并把新结果 cache_set 写回。"
+      },
+      "judge": "答案须包含『命中后仍严格校验』+『非法则忽略缓存并重新请求』+『写回缓存』三点",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "457-479"
+    },
+    {
+      "id": "T5",
+      "type": "探索/结构",
+      "question": "app/services/phone_ai.py 有 5 个对外 AI 能力：风险判定、合规审核、频道分类、翻译、质量判定。请列出每个能力最终使用的 parser 函数名（严格校验模型输出的函数），以及调用该 parser 的兜底函数。",
+      "expected_answer": {
+        "functions": [
+          {"ability": "风险判定/classify_risky", "parser": "parse_decision"},
+          {"ability": "合规审核/classify_review", "parser": "parse_decision"},
+          {"ability": "频道分类/classify_channel", "parser": "parse_channel_category"},
+          {"ability": "翻译/translate_text", "parser": "_parse_translation"},
+          {"ability": "质量判定/classify_quality", "parser": "parse_quality"}
+        ],
+        "note": "调用链：公开函数 classify_review → _classify_review_uncached → _fallback_or_raise；classify_channel → _classify_channel_uncached → _fallback_or_raise。_call_cloud 本身不调用 _fallback_or_raise。"
+      },
+      "judge": "集合 IoU：5 个函数名及其 parser 配对，命中越多分越高",
+      "expected_locations": ["app/services/phone_ai.py"],
+      "source_lines": "251-320, 320-410, 457-570, 595-700, 755-820"
+    }
+  ]
+}
