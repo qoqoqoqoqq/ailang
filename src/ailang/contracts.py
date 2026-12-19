@@ -58,10 +58,10 @@ class RepairLoopResult:
     diagnostics: tuple[Diagnostic, ...] = field(default_factory=tuple)
 
 
-def _safe_predicate(predicate: Predicate, *args: Any) -> bool:
+def _safe_predicate(predicate: Predicate, *args: Any, **kwargs: Any) -> bool:
     """执行谓词；异常视为违反（宿主类型不匹配等）。"""
     try:
-        return bool(predicate(*args))
+        return bool(predicate(*args, **kwargs))
     except Exception:
         return False
 
@@ -108,9 +108,10 @@ class ContractVerifier:
             )
             return VerificationResult(False, diagnostics=tuple(diagnostics))
 
-        # 4) 后置条件（调用后）
+        # 4) 后置条件（调用后；第一个位置参数为 result，其余透传原参数）
         if not all(
-            _safe_predicate(p, value, *args, **kwargs) for p in contract.postconditions
+            _safe_predicate(p, value, *args, **kwargs)
+            for p in contract.postconditions
         ):
             diagnostics.append(
                 self._violation(
