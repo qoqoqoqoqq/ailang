@@ -6,11 +6,13 @@
 
 > **定位**：辅助 AI 开发，发挥开源特性帮助其他开发者与 agent——不是解决某个自用项目的问题。服务对象是真实、长期演化、多人/多 agent 参与的代码库。
 >
+> **本地模型场景**：语义层尤其适合辅助本地部署、能力弱于顶端闭源模型的 LLM 做编码——把客观代码骨架（函数/依赖/effect）预先喂给它们，可弥补其上下文理解与探索能力的不足。历史实验已见弱模型在无语义层时近乎 0% 完成率、给语义层后接近 100%（见下方实验证据），但**这一场景尚未针对本地模型专项验证**。
+>
 > **反自欺清单**（详见[设计文档](docs/superpowers/specs/2026-12-19-ai-language-design.md)「给后续 AI 的提醒」）：① A/B 验证要固定变量、换模型重测；② 小项目没出现语义腐烂 ≠ 问题不存在；③ pytest 全绿只证明代码没写错，**不证明语义层让 AI 更准更快**。
 
 ## 核心差异
 
-- **可挂现有代码库**：从任意函数渐进外挂语义，不修改宿主源码——这是相对 Onus 的关键优势。第一版已提供真实 Python AST adapter（`adapter.py`）。
+- **可挂现有代码库**：从任意函数渐进外挂语义，不修改宿主源码——这是相对 Onus 的关键优势。提供真实 Python AST adapter（`adapter.py`）与 TS/Rust/Go 的 tree-sitter adapter（`multilang.py`）。
 - **给 AI 读**：函数/API 级结构化语义（契约、依赖、副作用、设计决策）。
 - **给 AI 写**：语法规整、错误机器可读，AI 能自动修复。
 - **契约可信**：义务三态（已证明 / 运行时检查 / 仅假定）、严格/宽松双模式、空洞契约报警。
@@ -26,6 +28,8 @@
 | **Agent Skill 包** | 实验版 | 标准 `SKILL.md` + 脚本，供 Claude Code / DSH / Cursor 等 agent 加载调用 |
 | **编辑器接口** | 实验版 | HTTP API + OpenAPI 契约 + LSP 协议草稿；具体插件（VS Code/JetBrains）留给社区 |
 
+宿主语言支持：Python（标准库 `ast`）、TypeScript/TSX、Rust、Go（tree-sitter，可选依赖 `pip install -e '.[multilang]'`）。`/api/parse` 默认按扩展名自动探测主语言，也可显式传 `language`（`python`/`typescript`/`rust`/`go`）。语义契约的 LLM 补全留了 `ContractEnricher` 扩展点，尚未实现。
+
 ## 安装
 
 ```bash
@@ -37,6 +41,9 @@ pip install -e '.[experiments]'
 
 # 开发
 pip install -e '.[dev]'
+
+# 多语言解析（TS/Rust/Go）
+pip install -e '.[multilang]'
 ```
 
 要求 Python ≥ 3.11。国内网络建议加 `-i https://pypi.tuna.tsinghua.edu.cn/simple`。
@@ -56,6 +63,11 @@ curl -X POST http://127.0.0.1:8765/api/parse \
 curl -X POST http://127.0.0.1:8765/api/query \
   -H 'Content-Type: application/json' \
   -d '{"field": "dependencies", "op": "contains", "value": "helper"}'
+
+# 4. 显式解析一个 TypeScript 项目（也可省略 language 自动探测）
+curl -X POST http://127.0.0.1:8765/api/parse \
+  -H 'Content-Type: application/json' \
+  -d '{"root": "/absolute/path/to/your/ts/project", "language": "typescript"}'
 ```
 
 接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`，以及遥测的 `/api/telemetry/status|export|clear`。

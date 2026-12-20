@@ -31,6 +31,8 @@ from pydantic import BaseModel, Field
 
 from .adapter import ProjectDraft, parse_project
 from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
+from .crosslang import HostLanguage
+from .multilang import language_for_suffix, parse_project as parse_multilang
 from .query import Query, QueryField, QueryOperator
 from .telemetry import TelemetryEvent, TelemetryStore
 
@@ -63,6 +65,9 @@ def _record(event: str, started: float, *, ok: bool, error_code: str | None = No
 class ParseRequest(BaseModel):
     root: str = Field(..., description="Python 项目根目录的绝对路径")
     max_files: int = Field(500, ge=1, le=10000, description="最多扫描的 .py 文件数")
+    language: str | None = Field(
+        None, description="python | typescript | rust | go；省略则按文件扩展名自动探测"
+    )
 
 
 class QueryRequest(BaseModel):
@@ -100,10 +105,59 @@ def parse(req: ParseRequest) -> dict[str, Any]:
     if not root.is_dir():
         _record("parse", started, ok=False, error_code="NOT_A_DIRECTORY")
         raise HTTPException(400, f"not a directory: {root}")
-    draft = parse_project(root, max_files=req.max_files)
+    if req.language:
+        try:
+            host = HostLanguage(req.language)
+        except ValueError:
+            _record("parse", started, ok=False, error_code="INVALID_LANGUAGE")
+            raise HTTPException(400, f"unsupported language: {req.language}")
+        if host == HostLanguage.PYTHON:
+            draft = parse_project(root, max_files=req.max_files)
+        else:
+            try:
+                draft = parse_multilang(root, host, max_files=req.max_files)
+            except RuntimeError as exc:
+                _record("parse", started, ok=False, error_code="GRAMMAR_MISSING")
+                raise HTTPException(400, str(exc))
+    else:
+        draft = _parse_auto(root, req.max_files)
     _CACHE[str(root)] = draft
     _record("parse", started, ok=True)
     return draft.to_dict()
+
+
+def _parse_auto(root: Path, max_files: int) -> ProjectDraft:
+    """按文件扩展名自动探测主语言，合并所有支持语言的语义草案。"""
+    seen: set[HostLanguage] = set()
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        lang = language_for_suffix(path.suffix) or (
+            HostLanguage.PYTHON if path.suffix.lower() == ".py" else None
+        )
+        if lang is not None:
+            seen.add(lang)
+        if len(seen) >= 4:  # 已覆盖全部支持语言
+            break
+    if not seen:
+        return parse_project(root, max_files=max_files)
+
+    drafts = [parse_project(root, max_files=max_files)] if len(seen) == 1 and HostLanguage.PYTHON in seen else []
+    for host in seen:
+        if host == HostLanguage.PYTHON:
+            if not drafts:
+                drafts.append(parse_project(root, max_files=max_files))
+        else:
+            drafts.append(parse_multilang(root, host, max_files=max_files))
+    if not drafts:
+        drafts.append(parse_project(root, max_files=max_files))
+    first = drafts[0]
+    return ProjectDraft(
+        root=first.root,
+        functions=tuple(f for d in drafts for f in d.functions),
+        files_scanned=sum(d.files_scanned for d in drafts),
+        parse_errors=tuple(e for d in drafts for e in d.parse_errors),
+    )
 
 
 @app.post("/api/query")

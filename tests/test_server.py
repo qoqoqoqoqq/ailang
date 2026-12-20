@@ -59,6 +59,37 @@ def test_parse_rejects_non_directory():
     assert r.status_code == 400
 
 
+@pytest.mark.parametrize(
+    "language,filename,source,expected",
+    [
+        ("typescript", "app.ts", "function add(a: number, b: number) { return a + b; }", "add"),
+        ("rust", "lib.rs", "fn add(a: i32, b: i32) -> i32 { a + b }", "add"),
+        ("go", "main.go", "package main\nfunc add(a int, b int) int { return a + b }", "add"),
+    ],
+)
+def test_parse_multilang_explicit(tmp_path, language, filename, source, expected):
+    (tmp_path / filename).write_text(source, encoding="utf-8")
+    r = client.post(
+        "/api/parse", json={"root": str(tmp_path), "language": language}
+    )
+    assert r.status_code == 200
+    assert expected in {f["name"] for f in r.json()["functions"]}
+
+
+def test_parse_auto_detects_mixed_project(tmp_path):
+    (tmp_path / "app.py").write_text("def py_fn(x):\n    return x\n", encoding="utf-8")
+    (tmp_path / "app.ts").write_text("function ts_fn(a: number) { return a; }", encoding="utf-8")
+    r = client.post("/api/parse", json={"root": str(tmp_path)})
+    assert r.status_code == 200
+    names = {f["name"] for f in r.json()["functions"]}
+    assert {"py_fn", "ts_fn"} <= names
+
+
+def test_parse_rejects_invalid_language(sample_project):
+    r = client.post("/api/parse", json={"root": sample_project, "language": "cobol"})
+    assert r.status_code == 400
+
+
 def test_query_invalid_field(sample_project):
     client.post("/api/parse", json={"root": sample_project})
     r = client.post(
