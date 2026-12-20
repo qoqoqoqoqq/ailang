@@ -105,4 +105,6 @@ ailang 的核心卖点是「AI 维护的外挂语义层」——语义层随代�
 - `experiments/results/20261220T052133Z-corruption.json`：ds(404) + glm 正式 2 轮
 - `experiments/results/20261220T052405Z-corruption.json`：coze 补跑 2 轮
 
-测试状态：`tests/test_corruption.py` 17 passed；全量 `pytest tests/ -q` 出现 1 个**其他子代理 scope**的失败（`tests/test_speed.py::test_group_context_no_leak`，BC 语境含"限流"一词，非本任务文件），本任务文件全绿。
+测试状态（2026-12-20 复核）：`tests/test_corruption.py` 17 passed；全量 `.venv/bin/python -m pytest tests/ -q` → **249 passed, 0 failed**（此前报告中的 `tests/test_speed.py::test_group_context_no_leak` 偶发失败已由其他子代理修复，本次复核全绿）。
+
+> 交付物范围说明：`experiments/run_corruption.py`（模型实验 runner）与 `experiments/rejudge_corruption.py`（判定词表修订后重判）是本任务为产出 JSON 与修复率所必需的配套脚本，随本任务一并提交于 `9479099`；宿主源码 `/mnt/c/gotmp/tg-search` 与 `src/ailang` 均未修改。
