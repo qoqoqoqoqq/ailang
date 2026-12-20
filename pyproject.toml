@@ -42,9 +42,30 @@ multilang = [
   "tree-sitter-go>=0.25",
   "tree-sitter-c>=0.24",
 ]
+webui = [
+  "nicegui>=2.0",
+]
+lsp = [
+  "pygls>=3.0",
+  "lsprotocol>=2024.0",
+]
+all = [
+  "openai>=1.0",
+  "pytest>=7.0",
+  "pytest-cov>=4.0",
+  "tree-sitter>=0.21",
+  "tree-sitter-typescript>=0.23",
+  "tree-sitter-rust>=0.24",
+  "tree-sitter-go>=0.25",
+  "tree-sitter-c>=0.24",
+  "nicegui>=2.0",
+  "pygls>=3.0",
+  "lsprotocol>=2024.0",
+]
 
 [project.scripts]
 ailang-server = "ailang.server:main"
+ailang-lsp = "ailang.lsp:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

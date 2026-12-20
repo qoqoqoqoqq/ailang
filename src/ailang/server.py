@@ -263,7 +263,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="ailang unified HTTP kernel")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--ui", action="store_true", help="挂载 NiceGUI Web UI 到 /gui（需 ailang[webui]）"
+    )
     args = parser.parse_args()
+    if args.ui:
+        from .webui import setup_webui
+
+        setup_webui(app)  # 挂载到 /gui；页面直接调内核函数，零逻辑分叉
     import uvicorn
 
     uvicorn.run(app, host=args.host, port=args.port)

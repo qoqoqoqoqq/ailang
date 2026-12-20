@@ -22,11 +22,11 @@
 
 所有入口都调用统一的 HTTP 内核 `ailang-server`，避免逻辑分叉、保证口径一致：
 
-| 入口 | 状态 | 说明 |
-|---|---|---|
-| **本地 Web 应用** | 实验版 | FastAPI 后端 + 轻量前端，浏览器查看/诊断真实 Python 项目的语义层 |
-| **Agent Skill 包** | 实验版 | 标准 `SKILL.md` + 脚本，供 Claude Code / DSH / Cursor 等 agent 加载调用 |
-| **编辑器接口** | 实验版 | HTTP API + OpenAPI 契约 + LSP 协议草稿；具体插件（VS Code/JetBrains）留给社区 |
+| 入口 | 状态 | 启动方式 | 说明 |
+|---|---|---|---|
+| **本地 Web 应用** | ✅ 可用 | `ailang-server --ui` → `/gui` | NiceGUI 挂在现有 FastAPI 内核上，查看函数/依赖/effect、漂移可视化 |
+| **Agent Skill 包** | ✅ 可用 | 加载 `skills/ailang/` | 标准 `SKILL.md`（agentskills 规范）+ 脚本，供 Claude Code / DSH / Cursor 等 agent 加载调用 |
+| **编辑器接口** | ✅ 可用 | `ailang-lsp --root <path>` | pygls LSP 服务（hover 显示语义骨架）+ HTTP/OpenAPI；具体插件留给社区 |
 
 宿主语言支持：Python（标准库 `ast`）、TypeScript/TSX、Rust、Go、C（tree-sitter，可选依赖 `pip install -e '.[multilang]'`）。`/api/parse` 默认按扩展名自动探测主语言，也可显式传 `language`（`python`/`typescript`/`rust`/`go`/`c`）。语义契约的 LLM 补全留了 `ContractEnricher` 扩展点，尚未实现。
 
@@ -42,8 +42,17 @@ pip install -e '.[experiments]'
 # 开发
 pip install -e '.[dev]'
 
-# 多语言解析（TS/Rust/Go）
+# 多语言解析（TS/Rust/Go/C）
 pip install -e '.[multilang]'
+
+# 本地 Web UI
+pip install -e '.[webui]'
+
+# 编辑器 LSP 接口
+pip install -e '.[lsp]'
+
+# 全部
+pip install -e '.[all]'
 ```
 
 要求 Python ≥ 3.11。国内网络建议加 `-i https://pypi.tuna.tsinghua.edu.cn/simple`。
@@ -71,6 +80,31 @@ curl -X POST http://127.0.0.1:8765/api/parse \
 ```
 
 接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`，以及遥测的 `/api/telemetry/status|export|clear`。
+
+### 三个入口各自用法
+
+```bash
+# ① 本地 Web UI（需 pip install -e '.[webui]'）
+ailang-server --ui                     # 打开 http://127.0.0.1:8765/gui/
+#   输入项目根目录 → 点「解析项目」→ 查看函数表与漂移面板
+
+# ② Agent Skill（需内核在运行；脚本仅用 stdlib）
+#   把 skills/ailang/ 目录加载到支持 Agent Skills 的 agent，或手动：
+export AILANG_KERNEL_URL=http://127.0.0.1:8765
+python skills/ailang/scripts/ailang.py parse /abs/path/to/project
+python skills/ailang/scripts/ailang.py query --field effects --op contains --value network
+
+# ③ 编辑器 LSP（需 pip install -e '.[lsp]'）
+ailang-lsp --root /abs/path/to/project  # stdio JSON-RPC，编辑器挂载；hover 显示语义骨架
+```
+
+### 端到端 demo
+
+不依赖任何服务与 API key，clone 后即可跑通「解析 → 查询 → 漂移 → 诊断」：
+
+```bash
+python examples/end_to_end.py
+```
 
 ## 库用法示例
 
