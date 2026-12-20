@@ -3,7 +3,7 @@
 ## 假设与设置
 
 - **核心假设**：AI 自动维护的语义层，能让 agent 更快或更准地完成任务。
-- **实验主体**：`C:\gotmp\tg-search`（Telegram 频道搜索引擎），AI 链路在 `app/services/phone_ai.py`。
+- **实验主体**：`C:\workspace\sample_app`（Telegram 频道搜索引擎），AI 链路在 `app/services/phone_ai.py`。
 - **固定变量**：模型 `doubao-seed-2-1-lite-260915`（temperature=0、thinking disabled）、system prompt、源码片段、任务问题、判定规则。
 - **唯一变量**：B 组附带 ailang 语义层（18 个函数签名 + 17 条依赖 + 5 份契约义务 + 3 个功能视图，紧凑编码 2108 字符 ≈ 690 token）；A 组不附带。
 - **任务**：5 个（T1~T5），成对跑 A/B，共 10 次调用/轮。

@@ -1,62 +1,71 @@
 # ailang — 面向 AI 读写的外挂式语义语言
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 以 AI 为第一读者和第一作者，人只做审核与理解。作为**外挂层**接入宿主语言（Python 优先），复用其生态与特长，不另起炉灶。
 
-> **定位**：目标是**辅助 AI 开发**，发挥开源特性发布到开源平台帮助其他开发者与 agent——不是为了解决某个学生自用项目的问题。服务对象是真实、长期演化、多人/多 agent 参与的代码库。
+> **定位**：辅助 AI 开发，发挥开源特性帮助其他开发者与 agent——不是解决某个自用项目的问题。服务对象是真实、长期演化、多人/多 agent 参与的代码库。
 >
-> **给后续 AI 的提醒**：见设计文档的「给后续 AI 的提醒（项目定位与反自欺清单）」一节。三句话摘要：① A/B 验证要固定变量、换模型重测，不是跑两次看感觉；② 自己的小项目没出现语义腐烂 ≠ 问题不存在；③ pytest 全绿只证明代码没写错，不证明语义层让 AI 更准更快——核心假设必须靠实验验证。
+> **反自欺清单**（详见[设计文档](docs/superpowers/specs/2026-12-19-ai-language-design.md)「给后续 AI 的提醒」）：① A/B 验证要固定变量、换模型重测；② 小项目没出现语义腐烂 ≠ 问题不存在；③ pytest 全绿只证明代码没写错，**不证明语义层让 AI 更准更快**。
 
-## 定位
+## 核心差异
 
-- **给 AI 读**：函数/API 级结构化语义（契约、依赖、副作用、设计决策），不靠自然语言注释猜测。
+- **可挂现有代码库**：从任意函数渐进外挂语义，不修改宿主源码——这是相对 Onus 的关键优势。第一版已提供真实 Python AST adapter（`adapter.py`）。
+- **给 AI 读**：函数/API 级结构化语义（契约、依赖、副作用、设计决策）。
 - **给 AI 写**：语法规整、错误机器可读，AI 能自动修复。
-- **双模式**：严格模式（全 AI 编程，契约必须验证通过、不允许"仅假定"义务）/ 宽松模式（AI 提速，"仅假定"义务标 WARNING 供人审核）。
-- **契约可信**：契约与实现分步生成、经测试交叉验证，义务三态（已证明 / 运行时检查 / 仅假定），空洞契约报警。
-- **核心差异**：可挂到现有代码库，从任意函数渐进外挂语义——这是相对 Onus 的关键优势。
-- **AI 维护**：语义层由 AI 随代码变更自动增量更新，人只看差异。
-- **多语言外挂**：宿主语言负责执行，语义层只负责让 AI 读懂和写对。
+- **契约可信**：义务三态（已证明 / 运行时检查 / 仅假定）、严格/宽松双模式、空洞契约报警。
+- **AI 维护**：语义层由 AI 随代码变更增量更新，人只看差异；一致性守护独立校验漂移。
 
-## 功能清单（全部已实现）
+## 三个入口（共享同一内核）
 
-### P0（MVP 核心）
-| 模块 | 功能 | 依据 |
+所有入口都调用统一的 HTTP 内核 `ailang-server`，避免逻辑分叉、保证口径一致：
+
+| 入口 | 状态 | 说明 |
 |---|---|---|
-| `diagnostics.py` | 机器可读错误协议（结构化 JSON 诊断、严重度过滤、修复建议） | Rust 诊断 + Dafny 验证反馈 |
-| `contracts.py` | 函数级契约验证（前置/后置/不变量）+ 自动修复闭环 | Dafny/Lean/AlphaVerus |
-| `trust.py` | 契约可信机制：义务三态、分步生成、交叉验证、空洞契约报警 | Onus 三态义务 + Calor 分析 |
-| `effects.py` | Effect 标注（副作用显式化、访问控制、并行冲突分析） | Quasar (COLM 2026) |
-| `constraints.py` | 约束解码语法（编译 JSON Schema / 正则、校验 AI 语义层输出；**仅语义层，不约束宿主代码**） | LMQL / Outlines / Guidance |
+| **本地 Web 应用** | 实验版 | FastAPI 后端 + 轻量前端，浏览器查看/诊断真实 Python 项目的语义层 |
+| **Agent Skill 包** | 实验版 | 标准 `SKILL.md` + 脚本，供 Claude Code / DSH / Cursor 等 agent 加载调用 |
+| **编辑器接口** | 实验版 | HTTP API + OpenAPI 契约 + LSP 协议草稿；具体插件（VS Code/JetBrains）留给社区 |
 
-### P1
-| 模块 | 功能 | 依据 |
-|---|---|---|
-| `uncertainty.py` | 不确定性量化（绑定义务三态 + 置信度 + 审核队列，高亮"仅假定"/低置信） | Quasar conformal prediction |
-| `consistency.py` | 一致性守护（重新独立比对源码指纹，检测语义层漂移） | AOCI + arXiv:2607.25431 |
-| `query.py` | 结构化查询（按依赖/effect 查询，可复现） | AOCI 探索可复现 |
+## 安装
 
-### P2
-| 模块 | 功能 | 依据 |
-|---|---|---|
-| `taskview.py` | 任务条件化视图（按标签切片语义） | Addy Osmani 对 AGENTS.md 的分析 |
-| `tokenopt.py` | Token 优化语法（紧凑编码 + 人审核美化渲染） | SimPy (ISSTA'24) |
-| `crosslang.py` | 跨语言统一语义 IR（多宿主发射 + 平台支持） | BAML 多语言 client |
-| `history.py` | 语义演化历史（决策版本与理由） | 由 ASE 2026 注释误导推导 |
+```bash
+# 核心库（含 HTTP 内核）
+pip install -e .
+
+# 跑实验脚本（需要 openai / pytest）
+pip install -e '.[experiments]'
+
+# 开发
+pip install -e '.[dev]'
+```
+
+要求 Python ≥ 3.11。国内网络建议加 `-i https://pypi.tuna.tsinghua.edu.cn/simple`。
 
 ## 快速开始
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install pytest -i https://pypi.tuna.tsinghua.edu.cn/simple
-.venv/bin/python -m pytest tests/ -q
+# 1. 启动内核
+ailang-server --host 127.0.0.1 --port 8765
+
+# 2. 解析一个真实 Python 项目（另一个终端）
+curl -X POST http://127.0.0.1:8765/api/parse \
+  -H 'Content-Type: application/json' \
+  -d '{"root": "/absolute/path/to/your/python/project"}'
+
+# 3. 结构化查询：谁调用了 helper
+curl -X POST http://127.0.0.1:8765/api/query \
+  -H 'Content-Type: application/json' \
+  -d '{"field": "dependencies", "op": "contains", "value": "helper"}'
 ```
 
-## 示例
+接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`。
+
+## 库用法示例
 
 ```python
 from ailang.contracts import Contract, ContractVerifier
 from ailang.diagnostics import DiagnosticStream
 
-# 契约验证 + 自动修复闭环
 contract = Contract("add", postconditions=[lambda r, a, b: r == a + b])
 result = ContractVerifier().repair(
     lambda a, b: a - b,  # AI 写错的版本
@@ -70,7 +79,6 @@ assert result.outcome.value == "fixed"
 ```python
 from ailang.trust import ContractSource, Obligation, ObligationState, TrustChecker
 
-# 契约可信检查：严格模式拒绝"仅假定"义务
 contract = ContractSource(
     function="fetch",
     obligations=(
@@ -83,16 +91,69 @@ assert result.trusted is False  # ERROR：仅假定不被严格模式接受
 assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 ```
 
-## 验证实验（进行中）
+## 功能清单（12 个模块，全部已实现）
 
-`experiments/` 是 MVP 核心假设的评测脚手架（不依赖 API key）：
+<details>
+<summary>P0（MVP 核心）</summary>
 
-- `metrics.py`：解决率 / 定位 IoU / token 成本统计，按 A/B 组和模型分组对比（换模型重测）。
-- `tasks.json`：5 个实验任务，标准答案来自 `tg-search` 项目 AI 链路的源码分析。
-- `check_tasks.py`：任务清单自检。
-- `smoke_ark.py` / `probe_models.py`：豆包 API 冒烟（只读 `.env`，不打印密钥）。
+| 模块 | 功能 | 依据 |
+|---|---|---|
+| `diagnostics.py` | 机器可读错误协议（结构化 JSON 诊断、严重度过滤、修复建议） | Rust 诊断 + Dafny 验证反馈 |
+| `contracts.py` | 函数级契约验证（前置/后置/不变量）+ 自动修复闭环 | Dafny/Lean/AlphaVerus |
+| `trust.py` | 契约可信机制：义务三态、分步生成、交叉验证、空洞契约报警 | Onus 三态义务 + Calor |
+| `effects.py` | Effect 标注（副作用显式化、访问控制、并行冲突分析） | Quasar (COLM 2026) |
+| `constraints.py` | 约束解码语法（校验 AI 语义层输出；**仅语义层，不约束宿主代码**） | LMQL / Outlines / Guidance |
 
-跑实验前先配置 `.env`（`ARK_API_KEY` / `ARK_BASE_URL` / `ARK_MODEL`），`.env` 已被 git 忽略。
+</details>
+
+<details>
+<summary>P1 / P2</summary>
+
+| 模块 | 功能 | 依据 |
+|---|---|---|
+| `uncertainty.py` | 不确定性量化（绑定义务三态 + 置信度 + 审核队列） | Quasar conformal prediction |
+| `consistency.py` | 一致性守护（独立比对源码指纹，检测语义层漂移） | AOCI + arXiv:2607.25431 |
+| `query.py` | 结构化查询（按依赖/effect 查询，可复现） | AOCI |
+| `taskview.py` | 任务条件化视图（按标签切片语义） | Addy Osmani 对 AGENTS.md 的分析 |
+| `tokenopt.py` | Token 优化语法（紧凑编码 + 人审核美化渲染） | SimPy (ISSTA'24) |
+| `crosslang.py` | 跨语言统一语义 IR（多宿主发射 + 平台支持） | BAML |
+| `history.py` | 语义演化历史（决策版本与理由） | ASE 2026 注释误导推导 |
+
+</details>
+
+## 实验证据（诚实版）
+
+`experiments/results/*.md` 是核心假设的评测报告。核心假设 = **AI 维护的语义层能让 agent 更快或更准地完成任务**。
+
+| 场景 | 结论 | 关键数字 |
+|---|---|---|
+| 探索 / 盲定位 | ✅ 初步正向证据，跨模型复现 | A 0% → B2 55–80% → B/BC ~100%；反泄漏后净胜普通 API 文档 +6(ds)/+3(glm) |
+| 多轮探索「快」 | ⚠️ 部分成立，有代价 | 平均轮次 3.4→2.4（−29%），但 token 2424→3530（+46%） |
+| 语义层腐化闭环 | ✅ 机器兜底可靠 | 机器 8/8 检出（含自报更新成功的静默腐化），AI 修复建议 40/40 可操作 |
+| 给源码的审查 / 缺失型缺陷 | ❌ 无增量甚至略负 | realbugs 系列裸清单 ≥ 完整层；multibugs 中 glm-5-3-flash B 62% < A 75% |
+
+**必须知道的局限**：
+- 样本量小（多为 5–15 题）、单一自建样本项目、部分模型额度中断；核心假设**尚未在真实长期演化代码库上完整验证**。
+- 历史 FAIL 率是「字符级词表判定率」：LLM 复判发现 238 条 FAIL 中 38.7% 是词表冤案；同权重端点重测仍待办。
+- 领域错配有负迁移风险（语义层需带适用范围元数据）。
+
+**详见**：[实验报告索引](experiments/results/) 与 [LLM 裁判重测计划](experiments/results/llm-judge-reweight-plan.md)。
+
+## 需要社区帮忙
+
+第一版是实验版，下面几件事最需要贡献者（详见 GitHub Issues 的 `help wanted` 标签）：
+1. **扩样本验证**：在你自己的长期代码库上跑 A/B 对照，提交结果报告。
+2. **同权重端点重判**：完成 LLM 裁判的 8 项遗留复判。
+3. **Python adapter 增强**：让 AST adapter 支持更复杂的项目结构与契约推断。
+4. **编辑器插件**：基于 HTTP/LSP 接口做 VS Code / JetBrains 插件。
+5. **Token 成本控制**：压缩语义层文本，降低 +46% 的 token 开销。
+
+## 开发
+
+```bash
+.venv/bin/python -m pytest tests/ -q          # 253 tests
+.venv/bin/python -m pytest tests/ -q --cov=ailang  # 13 模块 100% 覆盖
+```
 
 ## 设计文档
 

@@ -8,7 +8,7 @@
   在变体中发现该约束被删除。导航效应（B2）只给符号名，不含约束信息。
 - 判定器为字符级规则，事先固化在 runtime_judge3.py，带单测防误判。
 
-所有变体都只用于实验，不写回 tg-search。
+所有变体都只用于实验，不写回 sample_app。
 """
 from __future__ import annotations
 

@@ -37,7 +37,7 @@ from experiments.semantic_layer import (
 from datetime import datetime, timezone
 
 MAX_ROUNDS = 6
-PHONE_AI = Path("/mnt/c/gotmp/tg-search/app/services/phone_ai.py")
+PHONE_AI = Path("/mnt/c/workspace/sample_app/app/services/phone_ai.py")
 
 # 不泄露答案的追问指令（要求 JSON，格式错时重问一次）
 ACTION_SYSTEM = SYSTEM_PROMPT + """

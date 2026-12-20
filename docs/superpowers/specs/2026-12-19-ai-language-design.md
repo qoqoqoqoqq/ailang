@@ -158,7 +158,9 @@
 ## 实现状态（2026-12-19）
 
 - **全部功能已实现**：P0（diagnostics / contracts / effects / constraints / **trust**）、P1（uncertainty / consistency / query）、P2（taskview / tokenopt / crosslang / history），共 12 个模块；外部核实的三处修订已全部同步到代码。
-- **验证**：`.venv/bin/python -m pytest tests/ -q` → 55 passed, 0 failed（2026-12-19 新鲜证据；新增 `test_trust.py` / `test_spec_revisions.py` / `test_p1_trust_integration.py` 共 17 个测试，覆盖义务三态、双模式、空洞契约、约束解码范围、一致性独立校验与 P1-1 三态衔接）。
+- **验证**：`.venv/bin/python -m pytest tests/ -q` → 275 passed, 0 failed（2026-12-20；13 模块 100% 覆盖；含新增的 `test_trust.py` / `test_spec_revisions.py` / `test_p1_trust_integration.py` 与 P0 发布新增的 `test_adapter.py` / `test_server.py`）。
 - **P1-1 已与 P0-5 衔接**：`uncertainty.py` 的不确定性标记绑定到三态义务，仅允许附加在"运行时检查/仅假定"上；审核队列高亮全部"仅假定"和低置信的"运行时检查"；旧两分法 `UNVERIFIED` 诊断码已移除。
 - 代码位于 `src/ailang/`，测试位于 `tests/`；用法见 `README.md`。
-- **待办（下一阶段）**：真实项目验证（2-3 个小项目）、宿主 adapter 的实际接入（目前为数据结构与协议层，尚未挂载到真实编译器/运行时）、审核 UI。
+- **待办（下一阶段）**：真实项目验证（2-3 个小项目）、审核 UI、Agent Skill 包（P1）。
+- **第一版实验版 P0（2026-12-20 完成）**：新增 `adapter.py`（真实 Python AST 挂载，只读宿主源码生成语义层草案）与 `server.py`（统一 HTTP 内核：parse/query/check-drift，供 GUI/Skill/编辑器三入口共用）；补 MIT LICENSE、pyproject 依赖/打包、README 重写、实验数据脱敏（原始 JSON 与 `.dsh/` 移出版本库）。端到端冒烟通过（真实解析 15 文件、依赖查询命中）。此条取代上面「adapter 尚未挂载」的旧表述。
+

@@ -38,7 +38,7 @@ ORIGINAL_RANGES: dict[str, list[tuple[int, int]]] = {
     "V6": [(436, 455)],            # parse_channel_category confidence 原版
 }
 
-PHONE_AI = Path("/mnt/c/gotmp/tg-search/app/services/phone_ai.py")
+PHONE_AI = Path("/mnt/c/workspace/sample_app/app/services/phone_ai.py")
 TASKS_PATH = Path(__file__).resolve().parent / "tasks_v3.json"
 
 

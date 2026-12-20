@@ -1,0 +1,157 @@
+"""ailang 统一 HTTP 内核。
+
+三入口（本地 Web UI / Agent Skill 包 / 编辑器接口）共用这一套 API，
+避免各自直连 ailang 库导致逻辑分叉、口径不一致。
+
+端点：
+- GET  /health                 健康检查
+- POST /api/parse              解析 Python 项目 → 语义层草案
+- POST /api/query              在草案上做结构化查询
+- POST /api/check-drift        独立校验语义层是否漂移
+- GET  /openapi.json           FastAPI 自动生成（编辑器接口契约）
+
+启动：``ailang-server --host 127.0.0.1 --port 8765``
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from .adapter import ProjectDraft, parse_project
+from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
+from .query import Query, QueryField, QueryOperator
+
+app = FastAPI(
+    title="ailang kernel",
+    version="0.1.0",
+    description="Unified semantic-layer kernel for ailang GUI / skills / editor plugins.",
+)
+
+# 进程内缓存：最近一次 parse 的草案，供 query / check-drift 复用。
+_CACHE: dict[str, ProjectDraft] = {}
+
+
+class ParseRequest(BaseModel):
+    root: str = Field(..., description="Python 项目根目录的绝对路径")
+    max_files: int = Field(500, ge=1, le=10000, description="最多扫描的 .py 文件数")
+
+
+class QueryRequest(BaseModel):
+    root: str | None = Field(None, description="已 parse 的项目 root；省略则用最近一次")
+    field: str = Field(..., description="function_name | dependencies | effects")
+    op: str = Field(..., description="equals | contains")
+    value: str = Field(..., description="匹配值")
+
+
+class SnapshotInput(BaseModel):
+    function: str
+    semantic_hash: str
+    source_path: str
+    source_hash: str
+    update_succeeded: bool = True
+
+
+class DriftRequest(BaseModel):
+    root: str | None = Field(None, description="已 parse 的项目 root；省略则用最近一次")
+    observed_source_hash: str | None = Field(
+        None, description="从当前源码独立重算的指纹；省略则用快照自报值"
+    )
+    snapshots: list[SnapshotInput] = Field(..., description="语义层快照列表")
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    return {"status": "ok", "version": "0.1.0", "cached_projects": len(_CACHE)}
+
+
+@app.post("/api/parse")
+def parse(req: ParseRequest) -> dict[str, Any]:
+    root = Path(req.root).resolve()
+    if not root.is_dir():
+        raise HTTPException(400, f"not a directory: {root}")
+    draft = parse_project(root, max_files=req.max_files)
+    _CACHE[str(root)] = draft
+    return draft.to_dict()
+
+
+@app.post("/api/query")
+def query(req: QueryRequest) -> dict[str, Any]:
+    draft = _resolve_draft(req.root)
+    try:
+        q = Query(
+            QueryField(req.field),
+            QueryOperator(req.op),
+            req.value,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, f"invalid query field/op: {exc}")
+    matches = draft.project_index().query(q)
+    return {
+        "count": len(matches),
+        "results": [
+            {
+                "function_name": r.function_name,
+                "dependencies": list(r.dependencies),
+                "effects": list(r.effects),
+            }
+            for r in matches
+        ],
+    }
+
+
+@app.post("/api/check-drift")
+def check_drift(req: DriftRequest) -> dict[str, Any]:
+    snapshots = [
+        SemanticSnapshot(
+            function=s.function,
+            semantic_hash=s.semantic_hash,
+            source=SourceFingerprint(s.source_path, s.source_hash),
+            update_succeeded=s.update_succeeded,
+        )
+        for s in req.snapshots
+    ]
+    report = ConsistencyGuard().check(
+        snapshots, observed_source_hash=req.observed_source_hash
+    )
+    return {
+        "has_drift": report.has_drift,
+        "drift_count": len(report.drifts),
+        "diagnostics": [d.to_dict() for d in report.drifts],
+    }
+
+
+def _resolve_draft(root: str | None) -> ProjectDraft:
+    if root and str(Path(root).resolve()) in _CACHE:
+        return _CACHE[str(Path(root).resolve())]
+    if root:
+        raise HTTPException(404, f"project not parsed yet: {root}; call /api/parse first")
+    if not _CACHE:
+        raise HTTPException(400, "no parsed project; call /api/parse first")
+    # 最近一次插入的草案
+    return next(reversed(_CACHE.values()))
+
+
+def _file_hash(path: str | Path) -> str:
+    """计算文件内容的 sha256（供 check-drift 的独立观测指纹使用）。"""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def main() -> None:
+    """CLI 入口：ailang-server。"""
+    parser = argparse.ArgumentParser(description="ailang unified HTTP kernel")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    import uvicorn
+
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()

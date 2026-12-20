@@ -1,5 +1,5 @@
 {
-  "project": "C:\\gotmp\\tg-search",
+  "project": "C:\\workspace\\sample_app",
   "project_note": "Telegram 频道搜索引擎；AI 链路在 app/services/phone_ai.py（本地手机网关 + 云端兜底）与 ai_review.py。标准答案均来自 2026-12-19 对该仓库源码的只读分析，行号为当时快照。",
   "tasks": [
     {

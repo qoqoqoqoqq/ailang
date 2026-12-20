@@ -40,7 +40,7 @@ from ailang.trust import (  # noqa: E402
     TrustChecker,
 )
 
-# ── 真实源码片段（从 /mnt/c/gotmp/tg-search/app/services/phone_ai.py 只读摘录，
+# ── 真实源码片段（从 /mnt/c/workspace/sample_app/app/services/phone_ai.py 只读摘录，
 #    按"新源码"角色在腐化变体中加入最小改动；不改磁盘上的宿主文件）─────────────
 
 BASE_SNIPPETS: dict[str, str] = {

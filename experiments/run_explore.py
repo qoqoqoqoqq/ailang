@@ -1,7 +1,7 @@
 """M3 探索任务 runner：不给源码片段，A=裸提示 / B2=裸符号清单 / B=完整语义层。
 
 build_prompt 在 semantic_layer=None 时也会拼 prompt 头，这里自定义轻量拼装：
-A 组只有问题（"请在 tg-search 项目中定位并回答"），B2/B 组附加索引文本。
+A 组只有问题（"请在 sample_app 项目中定位并回答"），B2/B 组附加索引文本。
 
 用法：
     .venv/bin/python experiments/run_explore.py --model <model> [--label explore]
@@ -82,11 +82,11 @@ def main() -> int:
         for task in EXPLORE_TASKS:
             for group in groups:
                 prefix = {
-                    "A": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。",
-                    "B2": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n" + bare,
-                    "B": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer,
-                    "B4": "项目：tg-search（Telegram 搜索引擎，Python）。该项目 API 文档（函数签名与描述）：\n" + apidoc,
-                    "BC": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer_clean,
+                    "A": "项目：sample_app（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。",
+                    "B2": "项目：sample_app（Telegram 搜索引擎，Python）。该项目符号索引：\n" + bare,
+                    "B": "项目：sample_app（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer,
+                    "B4": "项目：sample_app（Telegram 搜索引擎，Python）。该项目 API 文档（函数签名与描述）：\n" + apidoc,
+                    "BC": "项目：sample_app（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer_clean,
                 }[group]
                 prompt = f"{prefix}\n\n问题：{task.question}"
                 started = time.monotonic()

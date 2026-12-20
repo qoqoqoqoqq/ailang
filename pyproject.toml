@@ -6,7 +6,42 @@ build-backend = "setuptools.build_meta"
 name = "ailang"
 version = "0.1.0"
 description = "AI-first, host-language-attached semantic layer for AI-native programming"
+readme = "README.md"
 requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "ailang contributors" }]
+keywords = ["ai", "semantic-layer", "agent", "code-intelligence"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+  "fastapi>=0.100",
+  "uvicorn[standard]>=0.20",
+]
+
+[project.optional-dependencies]
+experiments = [
+  "openai>=1.0",
+  "pytest>=7.0",
+  "pytest-cov>=4.0",
+]
+dev = [
+  "pytest>=7.0",
+  "pytest-cov>=4.0",
+]
+
+[project.scripts]
+ailang-server = "ailang.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ailang*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

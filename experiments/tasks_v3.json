@@ -1,5 +1,5 @@
 {
-  "project": "C:\\gotmp\\tg-search",
+  "project": "C:\\workspace\\sample_app",
   "project_note": "机制敏感型任务集 v3（6 题）：每题给一段带 bug 的变体源码，问与原版的行为差异/线上后果。变体定义在 experiments/variants.py。每个变体违反一个语义层契约义务。",
   "tasks": [
     {

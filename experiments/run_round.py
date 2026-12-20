@@ -29,10 +29,10 @@ from experiments.semantic_layer import render_bare_list, render_compact, stats
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS_PATH = Path(__file__).resolve().parent / "tasks_v2.json"
-PHONE_AI = Path("/mnt/c/gotmp/tg-search/app/services/phone_ai.py")
+PHONE_AI = Path("/mnt/c/workspace/sample_app/app/services/phone_ai.py")
 
 # 两组共用的源码片段：任务相关函数的完整实现（不含文档顶部的"兜底铁律"摘要，
-# 因为那是 tg-search 自己的说明文档，会不公平地让 A 组也拿到答案）。
+# 因为那是 sample_app 自己的说明文档，会不公平地让 A 组也拿到答案）。
 # 这里按任务注入对应函数的源码；A/B 完全一致。
 SNIPPET_RANGES = {
     "T1": [(107, 198)],            # _cloud_configured / _call_cloud / _fallback_or_raise

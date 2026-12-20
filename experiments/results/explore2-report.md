@@ -7,7 +7,7 @@
 ## 任务集变化
 
 - E1–E4：原 4 题（缓存键 / 配额异常 / 翻译清洗 / classify_risky 调用链）。
-- E5–E10：新增 6 题，全部基于 tg-search 源码核实：
+- E5–E10：新增 6 题，全部基于 sample_app 源码核实：
   - E5 审核缓存键构成（make_key + build_prompt，kind=review）
   - E6 低质检测映射（parse_quality + _LABEL_LOW）
   - E7 云端配额前置守卫（CloudAiBudgetExhausted 继承链 + 请求未发出）

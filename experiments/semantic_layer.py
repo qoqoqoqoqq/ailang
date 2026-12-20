@@ -1,7 +1,7 @@
 """A/B 实验用的语义层：由 ailang 的数据结构承载，而不是手写"答案纸"。
 
 方法学要点（设计文档「给后续 AI 的提醒」）：
-- 语义层是**外挂到 tg-search 上的一份独立产物**，不修改宿主源码——体现核心差异
+- 语义层是**外挂到 sample_app 上的一份独立产物**，不修改宿主源码——体现核心差异
   "可挂到现有代码库、渐进采用"。
 - 语义层的内容由 AI 在**独立步骤**生成（见 `generate_layer.py`），本模块只负责
   把它编码成 ailang 的 IR/契约/查询/任务视图，再渲染成给 LLM 读的紧凑文本。
@@ -27,7 +27,7 @@ from ailang.taskview import SemanticUnit, TaskContext, TaskView
 from ailang.tokenopt import CompactSyntax
 from ailang.trust import ContractSource, Obligation, ObligationState
 
-# ── 语义事实（由 AI 从 tg-search 源码独立提炼；不含任务答案）──────────────────
+# ── 语义事实（由 AI 从 sample_app 源码独立提炼；不含任务答案）──────────────────
 # 每条都是"函数签名 + 副作用 + 关键行为"层面的客观描述。任务问题要求模型
 # 回答的正是这些事实，所以语义层只提供"从哪里找/有哪些函数"的索引，不直接
 # 写出结论（例如不写"429 会不会兜底"，只写"存在这两个函数及异常类型"）。
