@@ -9,12 +9,12 @@ description = "AI-first, host-language-attached semantic layer for AI-native pro
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
+license-files = ["LICENSE"]
 authors = [{ name = "ailang contributors" }]
 keywords = ["ai", "semantic-layer", "agent", "code-intelligence"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",

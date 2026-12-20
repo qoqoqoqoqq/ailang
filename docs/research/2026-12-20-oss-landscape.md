@@ -122,7 +122,7 @@
 
 ## 10. 红线与不确定性
 
-- **Serena 应用主体 GPL-3.0**：ailang 是 MIT，绝不可复制代码，仅 SolidLSP（MIT）可复用或经 MCP 黑盒集成。
+- **Serena 应用主体 GPL-3.0**：ailang 用 MITNC-1.0（非 OSI 认证），绝不可复制 GPL 代码，仅 SolidLSP（MIT）可复用或经 MCP 黑盒集成。
 - **LLMLingua 有损压缩**：破坏义务三态与 hash 独立校验，绝不压语义层本体。
 - **AlphaVerus 无 LICENSE**：不能用代码，仅借 Filter 阶段设计。
 - **Langfuse NOASSERTION**：非纯开源许可，不引入。

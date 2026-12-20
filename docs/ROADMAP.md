@@ -68,7 +68,7 @@
 
 | 项目 | 原因 | 处理方式 |
 |---|---|---|
-| [Serena](https://github.com/oraios/serena) 应用主体 | GPL-3.0 会传染 MIT | 只复用 SolidLSP（MIT）或经 MCP 黑盒集成，绝不复制代码 |
+| [Serena](https://github.com/oraios/serena) 应用主体 | GPL-3.0 传染性强，且 ailang 自身非 OSI 认证协议，混入污染更难解释 | 只复用 SolidLSP（MIT）或经 MCP 黑盒集成，绝不复制代码 |
 | [LLMLingua](https://github.com/microsoft/LLMLingua) 压缩语义层 | 有损、破坏义务三态与 hash 独立校验 | 只压原始源码/历史对话，绝不压语义层本体 |
 | [AlphaVerus](https://github.com/cmu-l3/alphaverus) 代码 | 仓库无 LICENSE | 仅借 Filter 阶段设计思路 |
 | [Langfuse](https://github.com/langfuse/langfuse) | NOASSERTION 非纯开源许可 | 仅竞品参照，不引入 |

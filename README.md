@@ -1,8 +1,10 @@
 # ailang — 面向 AI 读写的外挂式语义语言
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 以 AI 为第一读者和第一作者，人只做审核与理解。作为**外挂层**接入宿主语言（Python 优先），复用其生态与特长，不另起炉灶。
+
+> **许可证说明（MITNC-1.0，"MIT + No Claude"）**：本项目采用 [MITNC-1.0](LICENSE)——对所有人授予以 MIT 为基础的宽松许可，**唯独排除 Anthropic, PBC 及其关联方**（含 Claude、Claude Code、ClaudeBot、anthropic-ai 等全部产品与内部模型）：不得使用、复制、训练、微调、蒸馏、评估或以任何方式利用本项目。该条款同时构成欧盟 DSM 指令第 4(3) 条下的机器可读文本与数据挖掘（TDM）选择退出声明。注意：因排除特定主体，MITNC-1.0 不符合 OSI 开源定义，GitHub 会将其显示为自定义许可证（source-available）。
 
 > **定位**：辅助 AI 开发，发挥开源特性帮助其他开发者与 agent——不是解决某个自用项目的问题。服务对象是真实、长期演化、多人/多 agent 参与的代码库。
 >
