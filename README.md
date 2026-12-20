@@ -235,8 +235,8 @@ python experiments/export_telemetry.py -o my-metrics.json   # 导出后自行检
 ## 开发
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 253 tests
-.venv/bin/python -m pytest tests/ -q --cov=ailang  # 13 模块 100% 覆盖
+.venv/bin/python -m pytest tests/ -q          # 329 tests
+.venv/bin/python -m pytest tests/ -q --cov=ailang  # 17 模块
 ```
 
 ## 设计文档
