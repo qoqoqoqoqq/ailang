@@ -1,0 +1,183 @@
+{
+  "label": "speed-glm",
+  "created_utc": "20261220T052623Z",
+  "layer_stats": {
+    "task_set": "explore-speed",
+    "groups": [
+      "A",
+      "B2",
+      "BC"
+    ],
+    "max_rounds": 6,
+    "tasks": 5,
+    "model": "glm-5-4-261123",
+    "note": "BC=render_compact(clean_descriptions=True), no description leak"
+  },
+  "results": [
+    {
+      "task_id": "E1",
+      "group": "A",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "rounds": 6,
+      "input_tokens": 1619,
+      "output_tokens": 95,
+      "answer": "",
+      "latency_sec": 11.99
+    },
+    {
+      "task_id": "E1",
+      "group": "B2",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 3,
+      "input_tokens": 1558,
+      "output_tokens": 172,
+      "answer": "缓存键由 `app.services.ai_judgment_cache.make_key` 生成：在 `classify_review` 中调用 `make_key(\"review\", build_prompt(item))`，即用场景名 \"review\" 加上 `build_prompt(item)` 生成的提示词作为键。缓存命中后解析步骤仍然执行：命中时调用 `parse_decision(cached)` 对缓存的决策字典做严格校验/还原，保证缓存不改判断口径；若解析抛出 `PhoneAiError`，则视为未命中，回退到 `_classify_review_uncached` 真调网关。未命中路径成功后才 `cache_set` 写入缓存（只缓存成功决策）。",
+      "latency_sec": 7.238
+    },
+    {
+      "task_id": "E1",
+      "group": "BC",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 2,
+      "input_tokens": 2754,
+      "output_tokens": 232,
+      "answer": "缓存键由 `make_key`（app/services.ai_judgment_cache 模块）生成，例如 `classify_channel` 中调用 `make_key(\"channel\", title or \"\", about or \"\")`，对输入文本做哈希生成键；`classify_review` 也同样使用 `make_key`。缓存命中后解析步骤仍然执行：`classify_channel` 命中缓存后会对缓存的原始值调用 `parse_channel_category(cached)` 重新严格解析并校验（category 白名单等），若解析抛出 PhoneAiError 则忽略缓存、回退到未缓存路径 `_classify_channel_uncached` 重新请求。机制总结：先 make_key 生成键 → cache_get 查缓存 → 命中则重新 parse 校验后返回（校验失败视为未命中）→ 未命中则调用 uncached 函数发起 AI 请求，解析成功后 cache_set 存入结果再返回。",
+      "latency_sec": 6.526
+    },
+    {
+      "task_id": "E2",
+      "group": "A",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "rounds": 6,
+      "input_tokens": 1659,
+      "output_tokens": 87,
+      "answer": "",
+      "latency_sec": 11.728
+    },
+    {
+      "task_id": "E2",
+      "group": "B2",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 3,
+      "input_tokens": 2225,
+      "output_tokens": 222,
+      "answer": "配额耗尽时抛 `CloudAiBudgetExhausted`，它继承自 `PhoneAiRateLimited`（即也属于限流类异常）。机制：云端调用不碰手机额度，而是走全站共享的小时配额 `cloud_ai_budget`（Kilo 免费模型 200 次/小时/IP）；配额耗尽时根本不发出请求，直接抛 `CloudAiBudgetExhausted`，以便日志区分「平台 429」与「本地预算拦截」。本地失败转云端由 `_fallback_or_raise` 处理：只有 `PhoneAiError`（本地失败）才兜底；若本地错误是 `PhoneAiRateLimited`（本地 429），则原样 `raise local_error`，绝不静默重试（工作区硬红线 5），因此 `PhoneAiRateLimited` 是阻止兜底的异常。",
+      "latency_sec": 6.006
+    },
+    {
+      "task_id": "E2",
+      "group": "BC",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 3,
+      "input_tokens": 4567,
+      "output_tokens": 219,
+      "answer": "配额耗尽抛 CloudAiBudgetExhausted，它继承自 PhoneAiRateLimited（即与平台 429 同属「打太快」类异常，调用方须立即停本轮并冷却）。机制：_call_cloud 在发请求前先向 cloud_ai_budget（Kilo 免费模型 200 次/小时/IP，全站共享）claim 配额，耗尽时不发请求直接抛 CloudAiBudgetExhausted，日志上可与平台 429 区分。\n\n本地失败转云端的兜底逻辑在 _fallback_or_raise：仅当本地错误是 PhoneAiError 且云端已配置（_cloud_configured）时才调用 _call_cloud 兜底；若本地错误是 PhoneAiRateLimited（本地 429），则原样 raise local_error，绝不静默重试云端——这就是阻止兜底的异常。",
+      "latency_sec": 7.055
+    },
+    {
+      "task_id": "E3",
+      "group": "A",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "rounds": 6,
+      "input_tokens": 1623,
+      "output_tokens": 97,
+      "answer": "",
+      "latency_sec": 9.505
+    },
+    {
+      "task_id": "E3",
+      "group": "B2",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 4,
+      "input_tokens": 3980,
+      "output_tokens": 196,
+      "answer": "清洗函数是 `_scrub`：用 `\" \".join(text.split())` 压缩所有空白，再截断到 `MAX_TRANSLATE_CHARS` 个字符，空输入返回空串。翻译响应由 `_parse_translation` 解析：要求响应 dict 的 `text` 字段为非空字符串，strip 后为空则抛 `PhoneAiError`（避免缓存空译文）。输入长度受常量 `MAX_TRANSLATE_CHARS` 限制。机制：`translate_text` 先检查网关配置，再调用 `_scrub` 清洗文本（清洗后为空则抛错），POST 到 `/v1/translate`，响应经 `_parse_translation` 严格校验后返回译文。",
+      "latency_sec": 8.924
+    },
+    {
+      "task_id": "E3",
+      "group": "BC",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 3,
+      "input_tokens": 3992,
+      "output_tokens": 183,
+      "answer": "清洗函数是 `_scrub`：将输入按空白切分再用单空格拼接（压缩所有空白），然后截断到 `MAX_TRANSLATE_CHARS` 个字符；空输入返回空串。翻译响应由 `_parse_translation` 解析：从响应 dict 取 `text` 字段，要求必须是非空字符串（strip 后非空），否则抛出 `PhoneAiError`（缺字段或空译文）。输入长度受常量 `MAX_TRANSLATE_CHARS` 限制。整体流程：`translate_text` 先调用 `_scrub` 清洗文本，经 `_fallback_or_raise`（本地失败可转云端）请求翻译，最后用 `_parse_translation` 严格校验并返回译文。",
+      "latency_sec": 7.099
+    },
+    {
+      "task_id": "E4",
+      "group": "A",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "rounds": 6,
+      "input_tokens": 1563,
+      "output_tokens": 102,
+      "answer": "",
+      "latency_sec": 10.472
+    },
+    {
+      "task_id": "E4",
+      "group": "B2",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 4,
+      "input_tokens": 1676,
+      "output_tokens": 208,
+      "answer": "风险判定公开入口的调用链（按执行顺序）：\n1. classify_risky（公开入口）\n2. build_prompt（结合 SYSTEM_PROMPT 构造提示词）\n3. _fallback_or_raise（处理缓存/回退与限流，涉及 PhoneAiRateLimited）\n4. _call_cloud（发起云端 AI 请求，受 cloud_ai_budget 预算控制）\n5. parse_decision（解析云端返回的判定结果，产出 RiskyDecision）\n\n即：classify_risky → build_prompt → _fallback_or_raise → _call_cloud → parse_decision。",
+      "latency_sec": 9.792
+    },
+    {
+      "task_id": "E4",
+      "group": "BC",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 1,
+      "input_tokens": 1204,
+      "output_tokens": 204,
+      "answer": "风险判定公开入口的完整调用链（按顺序）：\n1. classify_risky(settings, item) —— 公开入口，负责调度与解析\n2. build_prompt(item) —— 拼装 prompt（配合常量 SYSTEM_PROMPT）\n3. _fallback_or_raise(settings, prompt, parser, ...) —— 本地失败时按需转云端或抛错（限流异常分流）\n4. _call_cloud(settings, prompt, parser, wrap_text=False) —— OpenAI 兼容云端调用，受 cloud_ai_budget 配额约束\n5. parse_decision(raw) —— 严格解析模型输出，校验 decision 取值、confidence 数值范围、category 白名单、reason 长度，返回 RiskyDecision(decision, confidence, category, reason)\n\n异常路径：_fallback_or_raise 可能抛出 PhoneAiRateLimited / PhoneAiError / CloudAiBudgetExhausted。",
+      "latency_sec": 3.608
+    },
+    {
+      "task_id": "E5",
+      "group": "A",
+      "model": "glm-5-4-261123",
+      "passed": false,
+      "rounds": 6,
+      "input_tokens": 1644,
+      "output_tokens": 88,
+      "answer": "",
+      "latency_sec": 9.878
+    },
+    {
+      "task_id": "E5",
+      "group": "B2",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 3,
+      "input_tokens": 1576,
+      "output_tokens": 307,
+      "answer": "缓存键由 `app.services.ai_judgment_cache` 模块的 `make_key` 函数生成。在 `classify_review`（app/services/phone_ai.py:328）中调用方式为：`key = make_key(\"review\", build_prompt(item))`，即键由两部分构成：1) kind 标识字符串 \"review\"（用于区分不同端点/用途，如审核、渠道分类、翻译等各自使用不同 kind）；2) 由 `build_prompt(item)` 根据待审条目构造的完整提示词文本。\n\n机制：`classify_review` 先用该键调用 `cache_get`，命中则用 `parse_decision` 严格还原（还原失败视为未命中），直接返回，不消耗手机 AI 和 `phone_ai_budget`；未命中才调用 `_classify_review_uncached` 真调网关，成功后用 `cache_set` 把 decision/confidence/category/reason 写回缓存。只缓存成功决策，429/超时/非法输出会抛异常不写入缓存。",
+      "latency_sec": 10.304
+    },
+    {
+      "task_id": "E5",
+      "group": "BC",
+      "model": "glm-5-4-261123",
+      "passed": true,
+      "rounds": 3,
+      "input_tokens": 4081,
+      "output_tokens": 216,
+      "answer": "缓存键由 `app.services.ai_judgment_cache` 模块的 `make_key` 函数生成（在 `classify_review` 中调用）：`key = make_key(\"review\", build_prompt(item))`。键由两部分构成：kind 标识 \"review\"（用于区分不同端点，如频道分类用别的 kind）和 `build_prompt(item)` 生成的审核 prompt 文本，`make_key` 对其做哈希。\n\n机制：`classify_review` 先用该键查 `ai_judgment_cache`，命中则用 `parse_decision` 严格还原（还原失败视为未命中）；未命中才调用 `_classify_review_uncached` 真实请求，成功后把 decision/confidence/category/reason 以 dict 形式写回缓存。只缓存成功决策，异常（429/超时/输出非法）不缓存。",
+      "latency_sec": 7.74
+    }
+  ]
+}
