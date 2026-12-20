@@ -203,11 +203,11 @@ assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 ## 需要社区帮忙
 
 第一版是实验版，下面几件事最需要贡献者（详见 GitHub Issues 的 `help wanted` 标签）：
-1. **扩样本验证**：在你自己的长期代码库上跑 A/B 对照，提交结果报告。
+1. **扩样本验证（众包 A/B）**：用你自己的代码库和模型跑三组对照——裸源码 / 裸符号清单 / 完整语义层——提交脱敏结果包。工具链与三步指南见 [众包 A/B 参与指南](docs/community-ab.md)（`python -m experiments.community.cli --help`）。**可正可负都欢迎**：核心假设尚未验证，隔离实验已发现「收益主要来自导航效应，语义机制暂无增量证据」，众包正是要区分这两者。
 2. **同权重端点重判**：完成 LLM 裁判的 8 项遗留复判。
 3. **Python adapter 增强**：让 AST adapter 支持更复杂的项目结构与契约推断。
 4. **编辑器插件**：基于 HTTP/LSP 接口做 VS Code / JetBrains 插件。
-5. **Token 成本控制**：压缩语义层文本，降低 +46% 的 token 开销。
+5. **Token 成本控制**：降低 +46% 的 token 开销（注意：不要把语义层交给有损压缩）。
 
 ## 遥测与隐私（可选、默认关闭）
 
