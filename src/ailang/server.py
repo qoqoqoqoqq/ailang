@@ -34,6 +34,7 @@ from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
 from .crosslang import HostLanguage
 from .multilang import language_for_suffix, parse_project as parse_multilang
 from .query import Query, QueryField, QueryOperator
+from .storage import SemanticLayerStore
 from .telemetry import TelemetryEvent, TelemetryStore
 
 app = FastAPI(
@@ -66,8 +67,9 @@ class ParseRequest(BaseModel):
     root: str = Field(..., description="Python 项目根目录的绝对路径")
     max_files: int = Field(500, ge=1, le=10000, description="最多扫描的 .py 文件数")
     language: str | None = Field(
-        None, description="python | typescript | rust | go；省略则按文件扩展名自动探测"
+        None, description="python | typescript | rust | go | c；省略则按文件扩展名自动探测"
     )
+    persist: bool = Field(False, description="是否把语义层写入 .ailang/（JSON 权威 + Markdown 人读视图）")
 
 
 class QueryRequest(BaseModel):
@@ -122,6 +124,8 @@ def parse(req: ParseRequest) -> dict[str, Any]:
     else:
         draft = _parse_auto(root, req.max_files)
     _CACHE[str(root)] = draft
+    if req.persist:
+        SemanticLayerStore(root).save(draft)
     _record("parse", started, ok=True)
     return draft.to_dict()
 
@@ -243,6 +247,11 @@ def telemetry_clear() -> dict[str, Any]:
 
 
 def _resolve_draft(root: str | None) -> ProjectDraft:
+    # 优先从 .ailang/ 持久化层加载（服务重启后仍可用），其次才是进程内缓存。
+    if root:
+        store = SemanticLayerStore(root)
+        if store.exists():
+            return store.load_draft()
     if root and str(Path(root).resolve()) in _CACHE:
         return _CACHE[str(Path(root).resolve())]
     if root:

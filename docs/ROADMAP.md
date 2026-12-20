@@ -5,8 +5,9 @@
 ## 当前基线（第一版实验版）
 
 - 12 个功能模块 + unified HTTP kernel（FastAPI）+ 5 种宿主语言解析（Python/TS/Rust/Go/C）。
+- 语义层持久化已落地：`.ailang/semantic-layer.json`（权威）+ `.md`（人审核视图）；`ailang-init` 支持现有项目冷启动，`/api/parse` 的 `persist` 可落盘，服务重启后 query 仍可用。（2026-12-20）
 - 三入口共用内核已定架构：本地 Web 应用 / Agent Skill 包 / 编辑器接口。
-- 全量测试 310 passed。核心假设「语义层让 agent 更快/更准」仅初步正向证据，未经真实长期代码库完整验证。
+- 全量测试 329 passed。核心假设「语义层让 agent 更快/更准」仅初步正向证据，未经真实长期代码库完整验证。
 
 ## 迭代原则（三条不变）
 

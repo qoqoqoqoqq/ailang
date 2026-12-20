@@ -100,6 +100,26 @@ def test_parse_rejects_invalid_language(sample_project):
     assert r.status_code == 400
 
 
+def test_parse_persists_and_query_survives_restart(tmp_path, monkeypatch):
+    """persist=True 落盘后，清空内存缓存（模拟重启）仍能 query。"""
+    (tmp_path / "app.py").write_text(
+        "def helper(x):\n    return x\n\ndef main(y):\n    return helper(y)\n",
+        encoding="utf-8",
+    )
+    parsed = client.post("/api/parse", json={"root": str(tmp_path), "persist": True})
+    assert parsed.status_code == 200
+    assert (tmp_path / ".ailang" / "semantic-layer.json").is_file()
+    assert (tmp_path / ".ailang" / "semantic-layer.md").is_file()
+
+    monkeypatch.setattr("ailang.server._CACHE", {})  # 模拟服务重启
+    q = client.post(
+        "/api/query",
+        json={"root": str(tmp_path), "field": "dependencies", "op": "contains", "value": "helper"},
+    )
+    assert q.status_code == 200
+    assert [r["function_name"] for r in q.json()["results"]] == ["main"]
+
+
 def test_query_invalid_field(sample_project):
     client.post("/api/parse", json={"root": sample_project})
     r = client.post(

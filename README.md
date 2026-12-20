@@ -60,24 +60,39 @@ pip install -e '.[all]'
 ## 快速开始
 
 ```bash
-# 1. 启动内核
+# 1. 在现有项目冷启动语义层（只读源码，不改宿主项目）
+cd /path/to/your/existing-project
+ailang-init .                      # 生成 .ailang/semantic-layer.json + .md
+
+# 2. 启动内核
 ailang-server --host 127.0.0.1 --port 8765
 
-# 2. 解析一个真实 Python 项目（另一个终端）
+# 3. 解析一个真实 Python 项目（另一个终端）
 curl -X POST http://127.0.0.1:8765/api/parse \
   -H 'Content-Type: application/json' \
   -d '{"root": "/absolute/path/to/your/python/project"}'
 
-# 3. 结构化查询：谁调用了 helper
+# 4. 结构化查询：谁调用了 helper
 curl -X POST http://127.0.0.1:8765/api/query \
   -H 'Content-Type: application/json' \
   -d '{"field": "dependencies", "op": "contains", "value": "helper"}'
 
-# 4. 显式解析一个 TypeScript 项目（也可省略 language 自动探测）
+# 5. 显式解析一个 TypeScript 项目（也可省略 language 自动探测）
 curl -X POST http://127.0.0.1:8765/api/parse \
   -H 'Content-Type: application/json' \
   -d '{"root": "/absolute/path/to/your/ts/project", "language": "typescript"}'
 ```
+
+### 语义层文件（冷启动与持久化）
+
+`ailang-init` 在任何现有项目里生成 `.ailang/` 目录，**不修改宿主源码、不要求迁移或重写项目**：
+
+| 文件 | 角色 | 说明 |
+|---|---|---|
+| `semantic-layer.json` | **唯一权威源** | 机器读写、AI 增量更新、可 diff、可校验；程序只读它 |
+| `semantic-layer.md` | 人审核视图 | 从 JSON 确定性渲染，标注「自动生成，勿手动编辑」；手改会被下次 sync 覆盖 |
+
+服务重启后，`query` / `check-drift` 会优先从 `.ailang/` 加载，语义层不丢失。`/api/parse` 加 `"persist": true` 可在解析时直接落盘。这一设计兼顾「机器友好可 diff」与「人可读可审核」，与 `tokenopt.py` 的紧凑编码/美化渲染思路一致。
 
 接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`，以及遥测的 `/api/telemetry/status|export|clear`。
 
