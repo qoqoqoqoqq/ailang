@@ -1,0 +1,7 @@
+{
+  "label": "20261219T170024Z-mb-glm53flash-rejudge-llm-20261220T094305Z",
+  "source": "experiments/results/20261219T170024Z-mb-glm53flash.json",
+  "judge_model": "deepseek-v4-1-flash-economy-261214",
+  "created_utc": "20261220T094305Z",
+  "results": []
+}

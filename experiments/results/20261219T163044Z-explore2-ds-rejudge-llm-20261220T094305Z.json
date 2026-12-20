@@ -1,0 +1,40 @@
+{
+  "label": "20261219T163044Z-explore2-ds-rejudge-llm-20261220T094305Z",
+  "source": "experiments/results/20261219T163044Z-explore2-ds.json",
+  "judge_model": "deepseek-v4-1-flash-economy-261214",
+  "created_utc": "20261220T094305Z",
+  "results": [
+    {
+      "task_id": "E1",
+      "group": "A",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 138,
+      "output_tokens": 282,
+      "latency_sec": 2.983,
+      "answer": "**结论（基于常见实现推断，非源码确认）：**\n\n1. **缓存键生成函数**：最可能是 `_make_cache_key(...)`（或 `make_cache_key` / `_build_cache_key` 这类命名），通常对输入文本做规范化（如 `strip()`、`lower()`）后拼接模型名/提示词版本，再取 `hashlib.sha256(...).hexdigest()` 作为键。具体函数名我**不知道**，无法确认。\n\n2. **缓存命中后解析步骤是否执行**：**不执行**。典型机制是：\n   - 先算缓存键 → 查缓存（内存 dict / Redis / SQLite）；\n   - 命中则直接返回已缓存的**解析后结果**（结构化对象或序列化 JSON 反序列化），跳过 LLM 调用和后续解析/校验；\n   - 未命中才调用 AI、解析响应、写回缓存。\n\n**推理依据**：AI 判断类缓存的目的就是省掉昂贵的模型调用与响应解析；若命中后仍解析，缓存收益只剩网络/推理部分，且缓存里通常存的就是解析后的结构化结果（否则每次命中都要重复解析，与缓存设计初衷矛盾）。少数实现会缓存原始响应文本并在命中时重新解析，但这不是主流做法——这一点我无法从上下文确认。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。\n\n问题：项目里 AI 判断结果做了缓存。请回答：缓存键是用哪个函数生成的？缓存命中后返回前，解析步骤是否仍然执行？简要说明机制。",
+      "llm_verdict": {
+        "verdict": "FAIL",
+        "reason": "回答对缓存键生成函数仅给出不确定的猜测并明确表示不知道，未满足题目要求定位具体函数的关键要求。",
+        "confidence": 0.85
+      }
+    },
+    {
+      "task_id": "E2",
+      "group": "A",
+      "model": "deepseek-v4-1-flash-261214",
+      "passed": false,
+      "input_tokens": 142,
+      "output_tokens": 393,
+      "latency_sec": 3.202,
+      "answer": "**说明：我看不到源码，以下为基于常见实现模式的推断，非确定结论。**\n\n1. **配额耗尽抛的异常**：最可能是 `QuotaExceededError`（或 `HourlyQuotaExceededError` 一类命名），由云端调用层在小时计数达到上限时主动抛出。\n\n2. **继承关系**：最可能继承自项目自定义的云端/搜索异常基类（如 `CloudSearchError` / `SearchError`），该基类再继承 `Exception`。若项目有统一异常层级，配额异常通常挂在\"云端错误\"分支下，便于上层按类别捕获。\n\n3. **阻止兜底的异常**：本地失败转云端时，最可能被排除（不触发云端兜底）的是**配额耗尽异常本身**以及**配置/认证类异常**（如未配置 API key、`CloudNotConfiguredError`）。推理：兜底逻辑通常是 `try: local() except SomeError: cloud()`，若云端配额已耗尽，再兜底只会重复失败；而配置缺失属于不可恢复错误，兜底无意义。因此实现上会用 `except (QuotaExceededError, CloudNotConfiguredError): raise` 之类先重抛，再对其它异常走云端。\n\n4. **机制简述**：本地搜索失败 → 捕获异常 → 检查是否属于\"不可兜底\"类型（配额/配置）→ 是则直接上抛；否则调用云端 → 云端入口先做小时配额计数检查 → 超限即抛配额异常，由上层统一处理（提示用户或降级）。\n\n**不确定点**：具体异常类名、基类名、以及是否还有 `RateLimitError`/网络类异常被一并排除，无法从上下文确认，需查源码中异常定义模块与兜底处的 `except` 子句。",
+      "prompt": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。\n\n问题：云端调用受小时配额限制。请回答：配额耗尽抛的是什么异常？它继承自哪个异常？本地失败转云端时，什么异常会阻止兜底？简要说明机制。",
+      "llm_verdict": {
+        "verdict": "FAIL",
+        "reason": "回答以不确定的候选异常名和泛化基类代替具体定位，并把配额/配置异常笼统列为阻止兜底、机制表述混淆，未实质满足关键异常名与继承关系要求。",
+        "confidence": 0.72
+      }
+    }
+  ]
+}

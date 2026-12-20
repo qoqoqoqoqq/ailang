@@ -126,10 +126,16 @@ def test_judge_answer_uses_fixed_model_and_temp_zero():
     v = judge_answer(fake_client(comp), "Q", "A")
     assert v.verdict == "PASS"
     call = comp.calls[0]
-    assert call["model"] == JUDGE_MODEL == "deepseek-v4-1-flash-261214"
+    assert call["model"] == JUDGE_MODEL == "deepseek-v4-1-flash-economy-261214"
     assert call["temperature"] == 0
     assert call["messages"][0]["content"] == JUDGE_SYSTEM_PROMPT
     assert "Q" in call["messages"][1]["content"] and "A" in call["messages"][1]["content"]
+
+
+def test_judge_answer_model_override():
+    comp = FakeCompletions(['{"verdict":"PASS","reason":"ok","confidence":0.9}'])
+    judge_answer(fake_client(comp), "Q", "A", model="custom-model")
+    assert comp.calls[0]["model"] == "custom-model"
 
 
 def test_judge_answer_retries_once_on_api_error():
@@ -198,6 +204,15 @@ def test_collect_failures_only_failed(tmp_path):
     assert [f["task_id"] for f in failures] == ["N1", "N2"]
 
 
+def test_collect_failures_skips_rejudge_artifacts(tmp_path):
+    path = _make_result_file(tmp_path, [False, False])
+    artifact = path.with_name(path.stem + "-rejudge-llm-20260101T000000Z.json")
+    artifact.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    failures, total = collect_failures([path, artifact])
+    assert total == 2  # 只统计原始文件，复判产物被跳过
+    assert len(failures) == 2
+
+
 def test_rejudge_deduplicates_by_task_and_answer(tmp_path):
     comp = FakeCompletions([
         '{"verdict":"PASS","reason":"冤案","confidence":0.9}',
@@ -241,6 +256,16 @@ def test_save_rejudged_preserves_original_fields(tmp_path):
     assert rec["llm_verdict"]["verdict"] == "PASS"
 
 
+def test_save_rejudged_records_custom_judge_model(tmp_path):
+    comp = FakeCompletions(['{"verdict":"PASS","reason":"ok","confidence":0.9}'])
+    path = _make_result_file(tmp_path, [False, True])
+    failures, _ = collect_failures([path])
+    rejudged, _ = rejudge_failures(failures, fake_client(comp), model="custom-model")
+    out = save_rejudged(path, path, rejudged, stamp="20260101T000000Z", judge_model="custom-model")
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["judge_model"] == "custom-model"
+
+
 def test_classify_mapping():
     assert classify(Verdict("PASS", "", 1.0)) == "词表冤案"
     assert classify(Verdict("FAIL", "", 1.0)) == "真失败"
@@ -270,6 +295,20 @@ def test_cache_skips_existing_calls():
     assert len(comp.calls) == 0
     assert rejudged[0]["llm_verdict"]["verdict"] == "PASS"
     assert out_cache == cache
+
+
+def test_rejudge_progress_callback_fires_per_new_verdict():
+    comp = FakeCompletions([
+        '{"verdict":"PASS","reason":"ok","confidence":0.9}',
+        '{"verdict":"FAIL","reason":"bad","confidence":0.8}',
+    ])
+    items = [
+        {"task_id": "N1", "answer": "a1", "question": "Q"},
+        {"task_id": "N2", "answer": "a2", "question": "Q"},
+    ]
+    snapshots = []
+    rejudge_failures(items, fake_client(comp), progress_cb=lambda c: snapshots.append(dict(c)))
+    assert [len(s) for s in snapshots] == [1, 2]
 
 
 def test_stop_on_limit_returns_partial():

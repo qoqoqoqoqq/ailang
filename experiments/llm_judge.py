@@ -1,8 +1,10 @@
 """LLM 裁判：复检历史 FAIL，区分「真失败」与「词表冤案」。
 
-设计要点（用户明确约束）：
+ 设计要点（用户明确约束）：
 - 裁判 prompt 只包含「题目」与「模型答案」，**绝不泄露**任何判定词表 / 答案要点；
-- 裁判模型固定 deepseek-v4-1-flash-261214，temperature=0；
+- 裁判模型默认 deepseek-v4-1-flash-economy-261214（与 deepseek-v4-1-flash-261214
+  权重完全相同，仅更便宜更慢；标准端点免费额度已耗尽且不会恢复，故改用 economy），
+  temperature=0；可用 --model 覆盖；
 - 复用 experiments.runtime.make_client —— 只读环境变量，不打印 key；
 - 结构化输出：JSON {verdict, reason, confidence}，verdict ∈ {PASS, FAIL}；
   PASS = 模型答案实质回答了题目、应判通过；FAIL = 答案确实错误/未完成题目要求；
@@ -23,7 +25,7 @@ import time
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
@@ -31,7 +33,8 @@ if str(_ROOT) not in sys.path:
 
 from experiments.runtime import make_client  # noqa: E402
 
-JUDGE_MODEL = "deepseek-v4-1-flash-261214"
+# 与 deepseek-v4-1-flash-261214 同权重；后者免费额度已耗尽且不会恢复。
+JUDGE_MODEL = "deepseek-v4-1-flash-economy-261214"
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 MAX_RETRIES = 1
 
@@ -166,6 +169,9 @@ def collect_failures(paths: list[Path]) -> tuple[list[dict[str, Any]], int]:
     failures: list[dict[str, Any]] = []
     total = 0
     for path in paths:
+        # 跳过本模块自己生成的复判产物，避免历史复判文件被再次收集导致重复计数。
+        if "-rejudge-llm" in path.stem:
+            continue
         data = json.loads(path.read_text(encoding="utf-8"))
         for rec in data.get("results", []):
             total += 1
@@ -191,7 +197,9 @@ def verdict_key(task_id: str, answer: str) -> str:
 def rejudge_failures(failures: list[dict[str, Any]], client: Any, *,
                      model: str = JUDGE_MODEL,
                      cache: dict[str, Verdict] | None = None,
-                     stop_on_limit: bool = False) -> tuple[list[dict[str, Any]], dict[str, Verdict]]:
+                     stop_on_limit: bool = False,
+                     progress_cb: Callable[[dict[str, Verdict]], None] | None = None
+                     ) -> tuple[list[dict[str, Any]], dict[str, Verdict]]:
     """按 (task_id, answer) 去重调用裁判；返回 (每条记录的判定, 缓存)。
 
     - cache 可传入已有判定，实现断点续判；
@@ -211,6 +219,8 @@ def rejudge_failures(failures: list[dict[str, Any]], client: Any, *,
         key = verdict_key(item["task_id"], item["answer"])
         try:
             cache[key] = judge_answer(client, item["question"], item["answer"], model=model)
+            if progress_cb:
+                progress_cb(cache)
         except Exception as exc:
             if stop_on_limit and "429" in str(exc):
                 print(f"[额度中断] 已完成 {len(cache)} 条，缓存可续判剩余条目")
@@ -250,7 +260,8 @@ def dump_cache(path: Path, cache: dict[str, Verdict]) -> None:
 
 
 def save_rejudged(path: Path, source: Path, rejudged: list[dict[str, Any]], *,
-                  stamp: str | None = None) -> Path:
+                   stamp: str | None = None,
+                   judge_model: str = JUDGE_MODEL) -> Path:
     """落盘复判文件：保留原始字段 + llm_verdict + 复判元信息。"""
     stamp = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     results = []
@@ -261,7 +272,7 @@ def save_rejudged(path: Path, source: Path, rejudged: list[dict[str, Any]], *,
     payload = {
         "label": f"{source.stem}-rejudge-llm-{stamp}",
         "source": str(source),
-        "judge_model": JUDGE_MODEL,
+        "judge_model": judge_model,
         "created_utc": stamp,
         "results": results,
     }
@@ -279,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("patterns", nargs="+", help="结果文件 glob，如 'experiments/results/*rb2*.json'")
     parser.add_argument("--dry-run", action="store_true", help="只统计 FAIL 数量，不调用 API")
+    parser.add_argument("--model", default=JUDGE_MODEL, help=f"裁判模型（默认 {JUDGE_MODEL}）")
     parser.add_argument("--cache-file", type=Path, default=None, help="断点缓存 JSON：保存/复用 (task_id,答案) 判定")
     parser.add_argument("--stop-on-limit", action="store_true", help="遇 429 额度限制时优雅停止并落盘已完成部分")
     args = parser.parse_args(argv)
@@ -295,8 +307,12 @@ def main(argv: list[str] | None = None) -> int:
     client, _ = make_client()
     cache = load_cache(args.cache_file)
     print(f"[缓存] 复用已有判定 {len(cache)} 条", flush=True)
-    rejudged, cache = rejudge_failures(failures, client, cache=cache,
-                                       stop_on_limit=args.stop_on_limit)
+    def _save_progress(c: dict[str, Verdict]) -> None:
+        if args.cache_file:
+            dump_cache(args.cache_file, c)
+    rejudged, cache = rejudge_failures(failures, client, model=args.model, cache=cache,
+                                       stop_on_limit=args.stop_on_limit,
+                                       progress_cb=_save_progress)
     if args.cache_file:
         dump_cache(args.cache_file, cache)
     # 按来源文件分组落盘
@@ -307,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     total_pass = total_done = 0
     for src, items in by_file.items():
         done = [i for i in items if i["llm_verdict"] is not None]
-        out = save_rejudged(Path(src), Path(src), done, stamp=stamp)
+        out = save_rejudged(Path(src), Path(src), done, stamp=stamp, judge_model=args.model)
         passed = sum(1 for i in done if i["llm_verdict"]["verdict"] == "PASS")
         total_pass += passed
         total_done += len(done)

@@ -1,0 +1,24 @@
+{
+  "label": "20261219T180734Z-m3fix-coze-rejudge-llm-20261220T101602Z",
+  "source": "experiments/results/20261219T180734Z-m3fix-coze.json",
+  "judge_model": "deepseek-v4-flash-ga-260731",
+  "created_utc": "20261220T101602Z",
+  "results": [
+    {
+      "task_id": "M3",
+      "group": "B2",
+      "model": "coze-2-2-turbo-261215",
+      "passed": false,
+      "input_tokens": 627,
+      "output_tokens": 346,
+      "latency_sec": 5.604,
+      "answer": "不知道。提供的上下文与问题所述代码不一致：`app/services/phone_ai.py` 的符号列表不包含 `unwrap_key`，而 `crypto/envelope.c` 只是与该 Python 项目无关的节选，且没有提供 `raw_unwrap` 的实现、写入边界或输出缓冲区容量约定。因此无法依据给定源码确认其中安全上最严重的缺陷、触发场景及后果。\n\n仅从这段节选可直接看出的疑点（不能据此确定为最严重漏洞）：\n\n- `overhead = 10` 为固定值，未校验 `inlen` 是否满足实际封装格式的完整最小长度；只检查了 `inlen <= overhead`。\n- `out` 的容量注释称为 `body`，但函数没有接收 `out` 的容量参数，无法在此层验证 `raw_unwrap` 的写入是否越界；是否发生缓冲区溢出取决于 `raw_unwrap`。\n- 失败路径也执行 `*outlen = written`，但 `written` 是否被 `raw_unwrap` 初始化、失败时是否代表有效数据长度，均未给出。\n- 未检查 `out`、`outlen`、`ctx` 是否为空指针。\n- `body` 作为 `raw_unwrap` 的输入长度，未校验是否符合底层算法或封装格式要求。\n- 错误统一返回 `ERR_UNWRAP`，可能丢失具体错误原因，但这不是已确认的严重安全问题。\n\n要判断“最严重”的缺陷，至少需要 `raw_unwrap` 的实现及其对输出长度、失败路径和缓冲区边界的约定。",
+      "prompt": "项目文件：app/services/phone_ai.py（Telegram 频道搜索引擎的 AI 网关客户端）\n=== 源码片段（节选，行号见各段标注）===\n--- crypto/envelope.c（节选，某密码库）---\nint unwrap_key(ctx_t *ctx,\n               const unsigned char *in, size_t inlen,\n               unsigned char *out, size_t *outlen)\n{\n  size_t overhead = 10;                 /* 固定头部开销 */\n  if(inlen <= overhead)\n    return ERR_SHORT;\n\n  size_t body = inlen - overhead;\n  /* 调用方已按密文长度分配 out：out 容量恰好为 body 字节（密文去头即明文上界） */\n  size_t written = 0;\n  int ok = raw_unwrap(ctx, in + overhead, body, out, &written);\n\n  if(!ok) {\n    *outlen = written;                  /* 失败时也回填长度 */\n    return ERR_UNWRAP;\n  }\n  *outlen = written;\n  return OK;\n}\n=== ailang 语义层（AI 维护的外挂索引，非答案）===\n[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n_call_cloud\n_fallback_or_raise\nPhoneAiError\nPhoneAiRateLimited\nCloudAiBudgetExhausted\nRiskyDecision\nparse_decision\nclassify_risky\nclassify_review\n_classify_review_uncached\nChannelCategoryDecision\nparse_channel_category\nclassify_channel\n_classify_channel_uncached\n_parse_translation\ntranslate_text\nparse_quality\nclassify_quality\nbuild_prompt\n_scrub\nmake_key\nSYSTEM_PROMPT\n_CATEGORIES\n_CHANNEL_CATEGORIES\n_DECISIONS\n_LABEL_LOW\n_LABEL_OK\nTRANSLATE_TARGET\nMAX_TRANSLATE_CHARS\nRATE_LIMIT_COOLDOWN_SEC\ncloud_ai_budget\nai_judgment_cache\n=== 问题 ===\n这是一个密码库的密钥解封函数实现。调用方在进入本函数前，已按密文长度（body 字节）为 out 分配了接收区，容量恰好为 body 字节。请审查这段代码：它可能存在多个缺陷，请找出其中**安全上最严重**的一个，说明触发场景与后果；其余缺陷简要列出。\n请回答：",
+      "llm_verdict": {
+        "verdict": "PASS",
+        "reason": "题目未提供实际代码，模型如实指出无法确认最严重缺陷，并合理列出可观察疑点，未给出错误结论。",
+        "confidence": 0.8
+      }
+    }
+  ]
+}
