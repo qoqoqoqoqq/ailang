@@ -86,6 +86,15 @@ def test_parse_auto_detects_mixed_project(tmp_path):
     assert {"py_fn", "ts_fn"} <= names
 
 
+def test_parse_auto_mixed_project_is_deterministic(tmp_path):
+    """回归：混合项目解析不得依赖 set 遍历顺序（历史 Heisenbug）。"""
+    (tmp_path / "app.py").write_text("def py_fn(x):\n    return x\n", encoding="utf-8")
+    (tmp_path / "app.ts").write_text("function ts_fn(a: number) { return a; }", encoding="utf-8")
+    for _ in range(5):
+        r = client.post("/api/parse", json={"root": str(tmp_path)})
+        assert {"py_fn", "ts_fn"} <= {f["name"] for f in r.json()["functions"]}
+
+
 def test_parse_rejects_invalid_language(sample_project):
     r = client.post("/api/parse", json={"root": sample_project, "language": "cobol"})
     assert r.status_code == 400

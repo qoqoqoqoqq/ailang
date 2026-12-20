@@ -127,7 +127,11 @@ def parse(req: ParseRequest) -> dict[str, Any]:
 
 
 def _parse_auto(root: Path, max_files: int) -> ProjectDraft:
-    """按文件扩展名自动探测主语言，合并所有支持语言的语义草案。"""
+    """按文件扩展名自动探测主语言，合并所有支持语言的语义草案。
+
+    确定性：语言按固定顺序处理（Python 优先），不依赖 set 遍历顺序——
+    否则混合项目里 Python 草案可能因 set 顺序被跳过（历史 Heisenbug）。
+    """
     seen: set[HostLanguage] = set()
     for path in root.rglob("*"):
         if not path.is_file():
@@ -137,18 +141,20 @@ def _parse_auto(root: Path, max_files: int) -> ProjectDraft:
         )
         if lang is not None:
             seen.add(lang)
-        if len(seen) >= 4:  # 已覆盖全部支持语言
+        if len(seen) >= 5:  # 已覆盖全部支持语言
             break
     if not seen:
         return parse_project(root, max_files=max_files)
 
-    drafts = [parse_project(root, max_files=max_files)] if len(seen) == 1 and HostLanguage.PYTHON in seen else []
-    for host in seen:
+    # 固定顺序处理，Python 永远在列表里（若被探测到）。
+    ordered: list[HostLanguage] = [h for h in HostLanguage if h in seen]
+    drafts: list[ProjectDraft] = []
+    if HostLanguage.PYTHON in seen:
+        drafts.append(parse_project(root, max_files=max_files))
+    for host in ordered:
         if host == HostLanguage.PYTHON:
-            if not drafts:
-                drafts.append(parse_project(root, max_files=max_files))
-        else:
-            drafts.append(parse_multilang(root, host, max_files=max_files))
+            continue
+        drafts.append(parse_multilang(root, host, max_files=max_files))
     if not drafts:
         drafts.append(parse_project(root, max_files=max_files))
     first = drafts[0]
