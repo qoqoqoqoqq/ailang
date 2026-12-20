@@ -8,7 +8,12 @@
 - POST /api/parse              解析 Python 项目 → 语义层草案
 - POST /api/query              在草案上做结构化查询
 - POST /api/check-drift        独立校验语义层是否漂移
+- GET  /api/telemetry/status   查看遥测开关与本地事件数
+- GET  /api/telemetry/export   导出本地匿名指标（用户自愿分享）
+- DELETE /api/telemetry/clear  清空本地遥测事件
 - GET  /openapi.json           FastAPI 自动生成（编辑器接口契约）
+
+遥测默认关闭、仅本地存储、只记匿名指标；见 telemetry.py 与 README「遥测与隐私」。
 
 启动：``ailang-server --host 127.0.0.1 --port 8765``
 """
@@ -17,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import time
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +32,7 @@ from pydantic import BaseModel, Field
 from .adapter import ProjectDraft, parse_project
 from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
 from .query import Query, QueryField, QueryOperator
+from .telemetry import TelemetryEvent, TelemetryStore
 
 app = FastAPI(
     title="ailang kernel",
@@ -35,6 +42,22 @@ app = FastAPI(
 
 # 进程内缓存：最近一次 parse 的草案，供 query / check-drift 复用。
 _CACHE: dict[str, ProjectDraft] = {}
+
+# 遥测存储（默认关闭；见 telemetry.py）。用函数获取以便测试隔离与热更新开关。
+def _telemetry() -> TelemetryStore:
+    return TelemetryStore()
+
+
+def _record(event: str, started: float, *, ok: bool, error_code: str | None = None) -> None:
+    """记录一条匿名运行指标；未开启时静默跳过。"""
+    _telemetry().record(
+        TelemetryEvent(
+            event=event,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            ok=ok,
+            error_code=error_code,
+        )
+    )
 
 
 class ParseRequest(BaseModel):
@@ -72,41 +95,53 @@ def health() -> dict[str, Any]:
 
 @app.post("/api/parse")
 def parse(req: ParseRequest) -> dict[str, Any]:
+    started = time.monotonic()
     root = Path(req.root).resolve()
     if not root.is_dir():
+        _record("parse", started, ok=False, error_code="NOT_A_DIRECTORY")
         raise HTTPException(400, f"not a directory: {root}")
     draft = parse_project(root, max_files=req.max_files)
     _CACHE[str(root)] = draft
+    _record("parse", started, ok=True)
     return draft.to_dict()
 
 
 @app.post("/api/query")
 def query(req: QueryRequest) -> dict[str, Any]:
-    draft = _resolve_draft(req.root)
+    started = time.monotonic()
     try:
-        q = Query(
-            QueryField(req.field),
-            QueryOperator(req.op),
-            req.value,
-        )
-    except ValueError as exc:
-        raise HTTPException(400, f"invalid query field/op: {exc}")
-    matches = draft.project_index().query(q)
-    return {
-        "count": len(matches),
-        "results": [
-            {
-                "function_name": r.function_name,
-                "dependencies": list(r.dependencies),
-                "effects": list(r.effects),
-            }
-            for r in matches
-        ],
-    }
+        draft = _resolve_draft(req.root)
+        try:
+            q = Query(
+                QueryField(req.field),
+                QueryOperator(req.op),
+                req.value,
+            )
+        except ValueError as exc:
+            _record("query", started, ok=False, error_code="INVALID_QUERY")
+            raise HTTPException(400, f"invalid query field/op: {exc}")
+        matches = draft.project_index().query(q)
+        _record("query", started, ok=True)
+        return {
+            "count": len(matches),
+            "results": [
+                {
+                    "function_name": r.function_name,
+                    "dependencies": list(r.dependencies),
+                    "effects": list(r.effects),
+                }
+                for r in matches
+            ],
+        }
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            _record("query", started, ok=False, error_code="NOT_PARSED")
+        raise
 
 
 @app.post("/api/check-drift")
 def check_drift(req: DriftRequest) -> dict[str, Any]:
+    started = time.monotonic()
     snapshots = [
         SemanticSnapshot(
             function=s.function,
@@ -119,11 +154,32 @@ def check_drift(req: DriftRequest) -> dict[str, Any]:
     report = ConsistencyGuard().check(
         snapshots, observed_source_hash=req.observed_source_hash
     )
+    _record("check_drift", started, ok=True)
     return {
         "has_drift": report.has_drift,
         "drift_count": len(report.drifts),
         "diagnostics": [d.to_dict() for d in report.drifts],
     }
+
+
+@app.get("/api/telemetry/status")
+def telemetry_status() -> dict[str, Any]:
+    """查看遥测开关与本地事件数（不联网）。"""
+    return _telemetry().status()
+
+
+@app.get("/api/telemetry/export")
+def telemetry_export() -> dict[str, Any]:
+    """导出本地匿名指标，供用户自愿分享。"""
+    events = _telemetry().export()
+    return {"count": len(events), "events": events}
+
+
+@app.delete("/api/telemetry/clear")
+def telemetry_clear() -> dict[str, Any]:
+    """清空本地遥测事件。"""
+    removed = _telemetry().clear()
+    return {"removed": removed}
 
 
 def _resolve_draft(root: str | None) -> ProjectDraft:

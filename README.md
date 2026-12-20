@@ -58,7 +58,7 @@ curl -X POST http://127.0.0.1:8765/api/query \
   -d '{"field": "dependencies", "op": "contains", "value": "helper"}'
 ```
 
-接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`。
+接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`，以及遥测的 `/api/telemetry/status|export|clear`。
 
 ## 库用法示例
 
@@ -147,6 +147,29 @@ assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 3. **Python adapter 增强**：让 AST adapter 支持更复杂的项目结构与契约推断。
 4. **编辑器插件**：基于 HTTP/LSP 接口做 VS Code / JetBrains 插件。
 5. **Token 成本控制**：压缩语义层文本，降低 +46% 的 token 开销。
+
+## 遥测与隐私（可选、默认关闭）
+
+为了改进实验与工具，软件可以记录**匿名运行指标**——但完全由你决定：
+
+- **默认关闭**：不开启就完全不记录、不联网。
+- **仅本地存储**：开启后只写到 `~/.ailang/telemetry.jsonl`，软件**从不联网上传**。
+- **最小化字段**：只记录事件名、耗时、成功/失败、错误码类别、模型名、token 数。**绝不收集**源码内容、文件路径、题干、模型答案原文、API key 或环境变量。
+- **你随时可控**：查看开关与计数、清空、导出后自愿决定是否分享。
+
+开启方式（任一）：
+```bash
+export AILANG_TELEMETRY=1            # 环境变量
+# 或在 ~/.ailang/telemetry.json 写 {"enabled": true}
+```
+
+查看 / 导出 / 清空：
+```bash
+curl http://127.0.0.1:8765/api/telemetry/status
+curl http://127.0.0.1:8765/api/telemetry/export
+curl -X DELETE http://127.0.0.1:8765/api/telemetry/clear
+python experiments/export_telemetry.py -o my-metrics.json   # 导出后自行检查再决定是否分享
+```
 
 ## 开发
 

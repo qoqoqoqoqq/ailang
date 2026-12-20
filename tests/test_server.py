@@ -28,6 +28,12 @@ def main(y):
     return str(tmp_path)
 
 
+@pytest.fixture(autouse=True)
+def isolated_telemetry(tmp_path, monkeypatch):
+    monkeypatch.setenv("AILANG_TELEMETRY_DIR", str(tmp_path / "tele"))
+    monkeypatch.delenv("AILANG_TELEMETRY", raising=False)
+
+
 def test_health():
     r = client.get("/health")
     assert r.status_code == 200
@@ -106,6 +112,45 @@ def test_openapi_contract_available():
     assert r.status_code == 200
     paths = r.json()["paths"]
     assert "/api/parse" in paths and "/api/query" in paths
+
+
+def test_telemetry_status_default_off():
+    r = client.get("/api/telemetry/status")
+    assert r.status_code == 200
+    assert r.json()["enabled"] is False
+    assert r.json()["storage"] == "local-only"
+
+
+def test_telemetry_records_when_enabled(tmp_path, monkeypatch):
+    monkeypatch.setenv("AILANG_TELEMETRY", "1")
+    project = tmp_path / "p"
+    project.mkdir()
+    (project / "a.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    client.post("/api/parse", json={"root": str(project)})
+    client.post("/api/query", json={"root": str(project), "field": "function_name", "op": "equals", "value": "f"})
+
+    exp = client.get("/api/telemetry/export").json()
+    assert exp["count"] == 2
+    assert {e["event"] for e in exp["events"]} == {"parse", "query"}
+    assert all(e["ok"] is True for e in exp["events"])
+
+
+def test_telemetry_records_error_code(tmp_path, monkeypatch):
+    monkeypatch.setenv("AILANG_TELEMETRY", "1")
+    client.post("/api/parse", json={"root": "/no/such/dir"})
+    exp = client.get("/api/telemetry/export").json()
+    assert exp["events"][0]["error_code"] == "NOT_A_DIRECTORY"
+    assert exp["events"][0]["ok"] is False
+
+
+def test_telemetry_clear(tmp_path, monkeypatch):
+    monkeypatch.setenv("AILANG_TELEMETRY", "1")
+    project = tmp_path / "p"
+    project.mkdir()
+    (project / "a.py").write_text("def f():\n    pass\n", encoding="utf-8")
+    client.post("/api/parse", json={"root": str(project)})
+    assert client.delete("/api/telemetry/clear").json()["removed"] == 1
+    assert client.get("/api/telemetry/export").json()["count"] == 0
 
 
 def test_query_without_parse_returns_400(monkeypatch):
