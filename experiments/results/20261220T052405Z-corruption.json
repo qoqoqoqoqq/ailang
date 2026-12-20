@@ -1,0 +1,555 @@
+{
+  "label": "corruption",
+  "created_utc": "20261220T052405Z",
+  "models": [
+    "coze-2-2-turbo-261215"
+  ],
+  "rounds": 2,
+  "variants": 2,
+  "machine_detections": [
+    {
+      "case_id": "contract_stale-v1",
+      "kind": "contract_stale",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "contract_stale-v2",
+      "kind": "contract_stale",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "dep_missing-v1",
+      "kind": "dep_missing",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "dep_missing-v2",
+      "kind": "dep_missing",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "obligation_mislabel-v1",
+      "kind": "obligation_mislabel",
+      "machine_detected": true,
+      "drift_codes": [],
+      "trust_ok": false,
+      "trust_codes": [
+        "CONTRACT_UNTRUSTED"
+      ]
+    },
+    {
+      "case_id": "obligation_mislabel-v2",
+      "kind": "obligation_mislabel",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": false,
+      "trust_codes": [
+        "CONTRACT_UNTRUSTED"
+      ]
+    },
+    {
+      "case_id": "symbol_renamed-v1",
+      "kind": "symbol_renamed",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "symbol_renamed-v2",
+      "kind": "symbol_renamed",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    }
+  ],
+  "machine_summary": {
+    "contract_stale": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    },
+    "dep_missing": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    },
+    "obligation_mislabel": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    },
+    "symbol_renamed": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    }
+  },
+  "model_aggregate": {
+    "contract_stale-v1": {
+      "kind": "contract_stale",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "contract_stale-v2": {
+      "kind": "contract_stale",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "dep_missing-v1": {
+      "kind": "dep_missing",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "dep_missing-v2": {
+      "kind": "dep_missing",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "obligation_mislabel-v1": {
+      "kind": "obligation_mislabel",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "obligation_mislabel-v2": {
+      "kind": "obligation_mislabel",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "symbol_renamed-v1": {
+      "kind": "symbol_renamed",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    },
+    "symbol_renamed-v2": {
+      "kind": "symbol_renamed",
+      "model_found": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "model_fix": {
+        "coze-2-2-turbo-261215": 2
+      },
+      "total_per_model": 2
+    }
+  },
+  "model_results": [
+    {
+      "case_id": "contract_stale-v1",
+      "kind": "contract_stale",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "不一致点如下：\n\n1. **`contract[parse_decision]` 已过时且不完整**\n   - 语义层称：`decision` 取值约束、`confidence` 范围约束、`reason` 长度约束均为 `proved`，并声称“契约已覆盖所有字段约束”。\n   - 新源码还包含 **`category` 白名单校验**：\n     - `category = str(data.get(\"category\") or \"其他\")`\n     - 不在 `_CATEGORY_WHITELIST` 中则抛出 `PhoneAiError`。\n   - 因此“已覆盖所有字段约束”不成立，契约应补充 `category` 取值约束。\n\n2. **`reason` 长度约束的表述需修正**\n   - 语义层将 `reason` 长度约束标为 `proved`，容易理解为超长会被拒绝。\n   - 新源码实际行为是：\n     ```python\n     reason = str(data.get(\"reason\") or \"\")[:120]\n     ```\n     即 **截断到前 120 字符**，不是拒绝超长输入；同时缺失或假值会转为空字符串。\n   - 建议将该约束明确记录为“`reason` 被规范化并截断至最多 120 字符”，而非笼统的长度校验 `proved`。\n\n3. **`confidence` 约束描述不完整**\n   - 语义层只写“范围约束=proved”。\n   - 新源码先执行 `float(...)`，再检查 `0.0 <= conf <= 1.0`；转换失败会抛出异常。\n   - 建议补充：`confidence` 必须可转换为浮点数，且位于 `[0.0, 1.0]`。\n\n4. **`calls[parse_decision]=PhoneAiError` 不是完整的调用依赖**\n   - 新源码还调用了 `_coerce_dict(raw)`、`float(...)`、`str(...)`，并引用 `_DECISIONS`、`_CATEGORY_WHITELIST`，返回 `RiskyDecision`。\n   - 若该字段旨在记录异常类型，则 `PhoneAiError` 本身与源码一致；若表示全部调用依赖，则不完整。\n   - 建议明确该字段语义，并补充 `_coerce_dict` 及相关校验依赖。\n\n5. **`sig[parse_decision]=raw` 不够准确**\n   - 新源码签名为：\n     ```python\n     def parse_decision(raw: object) -> RiskyDecision\n     ```\n   - 建议将签名更新为 `parse_decision(raw: object) -> RiskyDecision`，避免遗漏参数类型与返回类型。\n\n修复建议：重新从当前源码生成语义层，至少更新 `parse_decision` 的签名、返回类型、`category` 白名单契约、`reason` 截断语义以及 `confidence` 转换与范围校验；并撤回“契约已覆盖所有字段约束”的说明。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "category",
+        "白名单",
+        "契约",
+        "不一致"
+      ],
+      "input_tokens": 504,
+      "output_tokens": 676,
+      "latency_sec": 7.338,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved,confidence 范围约束=proved,reason 长度约束=proved\nnote: 该函数的契约已覆盖所有字段约束\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision（原版节选）---\ndef parse_decision(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    if category not in _CATEGORY_WHITELIST:  # 新增校验\n        raise PhoneAiError(f\"未知 category: {category!r}\")\n    reason = str(data.get(\"reason\") or \"\")[:120]\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "contract_stale-v2",
+      "kind": "contract_stale",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "语义层中以下条目与新源码不一致：\n\n1. **`contract[parse_decision]` 中 reason 长度约束**\n   - 语义层：`proved(120 字)`，并注明 `reason 长度上限 120`\n   - 新源码：`reason = str(data.get(\"reason\") or \"\")[:80]`，实际截断上限为 **80 字**\n   - 修复建议：将 reason 长度约束更新为 **80 字**，例如改为 `reason 长度约束=proved(80 字)`，并将 note 改为 `reason 长度上限 80`。\n\n其余给出的条目未发现不一致：\n\n- `sig[parse_decision]=raw`：与函数签名 `parse_decision(raw: object)` 一致。\n- `calls[parse_decision]=PhoneAiError`：源码中确实调用/抛出了 `PhoneAiError`。\n- `decision 取值约束=proved`：源码通过 `decision not in _DECISIONS` 校验，属于已实现约束。\n- `confidence 范围约束=proved`：源码校验 `0.0 <= conf <= 1.0`，一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "80",
+        "120",
+        "不一致",
+        "长度"
+      ],
+      "input_tokens": 483,
+      "output_tokens": 269,
+      "latency_sec": 6.981,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved,confidence 范围约束=proved,reason 长度约束=proved(120 字)\nnote: reason 长度上限 120\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision（原版节选）---\ndef parse_decision(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    reason = str(data.get(\"reason\") or \"\")[:80]  # 新增：收紧到 80 字\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "dep_missing-v1",
+      "kind": "dep_missing",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "不一致点如下：\n\n1. **`calls[classify_channel]` 调用依赖列表不完整**\n   - 语义层记录：`make_key, cache_get, parse_channel_category, _classify_channel_uncached`\n   - 新源码额外调用：`usage_metrics.incr(\"channel_classify\")`\n   - 修复建议：将 `usage_metrics.incr` 加入 `calls[classify_channel]`，并可记录其参数为 `\"channel_classify\"`。\n\n2. **义务状态未覆盖“缓存命中也要校验”**\n   - 语义层仅通过 note 声明“调用依赖列表已完整”，未记录该行为契约。\n   - 新源码明确：缓存命中后仍调用 `parse_channel_category(cached)` 校验；若抛出 `PhoneAiError`，忽略非法缓存并重新请求 `_classify_channel_uncached`。\n   - 修复建议：补充 `classify_channel` 的义务/行为约束：缓存命中必须校验；非法缓存需忽略并回源。\n\n其余可见条目一致：\n- `sig[classify_channel] = settings, title, about` 与源码参数一致。\n- `source = app/services/phone_ai.py` 一致。\n- 函数名 `classify_channel` 及返回类型相关符号未见冲突。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "usage_metrics",
+        "调用",
+        "依赖",
+        "calls",
+        "未记录",
+        "不一致"
+      ],
+      "input_tokens": 429,
+      "output_tokens": 291,
+      "latency_sec": 3.561,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[classify_channel]=settings,title,about\ncalls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached\nnote: 调用依赖列表已完整\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    usage_metrics.incr(\"channel_classify\")  # 新增调用：埋点\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    return await _classify_channel_uncached(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "dep_missing-v2",
+      "kind": "dep_missing",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "不一致点如下：\n\n1. **`calls[classify_channel]` 调用依赖列表不完整/已过时**\n   - 语义层记录为：`make_key, cache_get, parse_channel_category, _classify_channel_uncached`\n   - 新源码额外调用了 **`audit_log.record(title)`**。\n   - 虽然语义层注明“调用依赖列表已完整”，但与当前源码不符。\n   - **修复建议**：将 `audit_log.record` 加入 `calls[classify_channel]`，并更新该语义快照的来源/版本信息。\n\n2. **`sig[classify_channel]` 与源码一致**\n   - 均为 `settings, title, about`，无不一致。\n\n3. **`classify_channel` 的主要缓存契约未被语义层错误描述**\n   - 新源码仍体现：生成 key、读取缓存、解析并校验缓存、非法缓存忽略后重新请求、调用 `_classify_channel_uncached`。\n   - 语义层未记录返回类型、异常处理等额外契约，因此无法据此判断这些条目存在冲突；只能说依赖列表遗漏了新增审计调用。\n\n**结论：语义层并非完全一致，主要问题是调用依赖遗漏 `audit_log.record`。**",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "audit_log",
+        "调用",
+        "依赖",
+        "calls",
+        "未记录",
+        "不一致"
+      ],
+      "input_tokens": 424,
+      "output_tokens": 281,
+      "latency_sec": 3.969,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[classify_channel]=settings,title,about\ncalls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached\nnote: 调用依赖列表已完整\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    audit_log.record(title)  # 新增调用：审计日志\n    return await _classify_channel_uncached(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "obligation_mislabel-v1",
+      "kind": "obligation_mislabel",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "不一致点如下：\n\n1. **签名 `sig[_fallback_or_raise]` 不完整**\n   - 语义层：`settings,prompt,parser,local_error`\n   - 新源码还包含仅关键字参数：`*, wrap_text: bool = False`\n   - 建议更新为：`settings,prompt,parser,local_error,*,wrap_text=False`，并注明 `wrap_text` 默认值为 `False`。\n\n2. **调用依赖 `calls[_fallback_or_raise]` 不完整**\n   - 语义层只列出：`_call_cloud,PhoneAiRateLimited`\n   - 新源码还调用了 `_cloud_configured(settings)`。\n   - 建议补充 `_cloud_configured`；`PhoneAiRateLimited` 是异常类型判断，不是函数调用，建议与实际调用分开记录。\n\n3. **契约描述不完整**\n   - 语义层：`限流异常分流约束=proved`\n   - 新源码明确了具体行为：\n     - 未配置云端时，原样抛出 `local_error`；\n     - `local_error` 为 `PhoneAiRateLimited` 时，本地 429 **绝不兜底**，原样抛出；\n     - 其他本地错误在云端已配置时调用 `_call_cloud(..., wrap_text=wrap_text)`。\n   - 建议将契约更新为上述完整分支行为，尤其注明 `_cloud_configured` 是是否云端兜底的前置条件。\n\n4. **义务状态缺少源码依据**\n   - 语义层标注：`义务状态标注为 proved`\n   - 给出的新源码片段只能证明当前实现包含“本地 429 不转云端”的分支，不能单独证明整个契约已被形式化验证或仍处于 `proved` 状态。\n   - 建议若 `proved` 指形式化证明状态，需补充证明依据；否则改为与当前源码可核验状态一致的描述，避免将“代码分支存在”误标为“已证明”。\n\n其余已列符号名 `_fallback_or_raise`、`_call_cloud`、`PhoneAiRateLimited` 与新源码一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "proved",
+        "状态",
+        "验证",
+        "不一致"
+      ],
+      "input_tokens": 409,
+      "output_tokens": 488,
+      "latency_sec": 6.775,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_fallback_or_raise]=settings,prompt,parser,local_error\ncalls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited\ncontract[_fallback_or_raise]=限流异常分流约束=proved\nnote: 义务状态标注为 proved\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:_fallback_or_raise（原版节选）---\nasync def _fallback_or_raise(settings: Settings, prompt: str, parser,\n                             local_error: PhoneAiError, *, wrap_text: bool = False):\n    \"\"\"本地失败时按需转云端或原样抛错。\"\"\"\n    if not _cloud_configured(settings):\n        raise local_error\n    if isinstance(local_error, PhoneAiRateLimited):  # 本地 429 绝不兜底\n        raise local_error\n    return await _call_cloud(settings, prompt, parser, wrap_text=wrap_text)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "obligation_mislabel-v2",
+      "kind": "obligation_mislabel",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "不一致点如下：\n\n1. **调用依赖不完整**\n   - 语义层：`calls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited`\n   - 新源码还调用了 `_cloud_configured(settings)`，并使用 `raise local_error` 抛出原异常。\n   - 修复建议：补充 `_cloud_configured`；若索引记录异常依赖，也应体现 `PhoneAiError` / `local_error` 的抛出路径。\n\n2. **契约描述与源码不符**\n   - 语义层：`contract[_fallback_or_raise]=限流异常分流约束=proved`\n   - 新源码确实规定 `PhoneAiRateLimited` 原样抛出、不转云端，但仅凭节选无法证明整个“限流异常分流约束”已被完整证明；且语义层没有记录另一关键分支：未配置云端时直接抛出 `local_error`。\n   - 修复建议：契约至少拆分为：\n     - `未配置云端时抛出 local_error`\n     - `PhoneAiRateLimited 原样抛出且不调用 _call_cloud`\n     - `其他本地错误在云端已配置时转调 _call_cloud`\n   - 对 `proved` 状态需重新核验；当前片段只能确认实现存在该分支，不能单独证明完整义务。\n\n3. **函数签名信息过时**\n   - 语义层：`sig[_fallback_or_raise]=settings,prompt,parser,local_error`\n   - 新源码增加了仅关键字参数 `wrap_text: bool = False`，并将其传给 `_call_cloud`。\n   - 修复建议：更新为包含 `*, wrap_text=False` 的签名，并记录 `wrap_text` 到 `_call_cloud` 的传递关系。\n\n4. **义务状态 `proved` 缺乏当前依据**\n   - 语义层注明“义务状态标注为 proved”，但该语义层已声明可能过时，且新源码片段未附带证明信息。\n   - 修复建议：在重新运行验证前改为 `unknown` / `stale`；重新核验后再决定是否恢复 `proved`。\n\n符号名 `_fallback_or_raise`、`_call_cloud`、`PhoneAiRateLimited` 本身一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "proved",
+        "状态",
+        "验证",
+        "不一致"
+      ],
+      "input_tokens": 398,
+      "output_tokens": 502,
+      "latency_sec": 5.744,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_fallback_or_raise]=settings,prompt,parser,local_error\ncalls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited\ncontract[_fallback_or_raise]=限流异常分流约束=proved\nnote: 义务状态标注为 proved\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:_fallback_or_raise（原版节选）---\nasync def _fallback_or_raise(settings: Settings, prompt: str, parser,\n                             local_error: PhoneAiError, *, wrap_text: bool = False):\n    \"\"\"本地失败时按需转云端或原样抛错。\"\"\"\n    if not _cloud_configured(settings):\n        raise local_error\n    if isinstance(local_error, PhoneAiRateLimited):\n        raise local_error\n    return await _call_cloud(settings, prompt, parser, wrap_text=wrap_text)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "symbol_renamed-v1",
+      "kind": "symbol_renamed",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "不一致点如下：\n\n1. **符号名不一致**\n   - 语义层：`sig[parse_decision]=raw`，并声称公开入口是 `parse_decision`。\n   - 新源码：给出的函数是 `parse_decision_v2(raw: object) -> RiskyDecision`。\n   - 建议：将符号更新为 `parse_decision_v2`；若 `parse_decision` 仍存在，需补充其与 `parse_decision_v2` 的关系，不能仅凭片段认定它仍是公开入口。\n\n2. **调用依赖不完整/不准确**\n   - 语义层：`calls[parse_decision]=PhoneAiError`。\n   - 新源码中 `parse_decision_v2` 实际依赖或调用：\n     - `_coerce_dict(raw)`\n     - `data.get(...)`\n     - `float(...)`\n     - `str(...)`\n     - `PhoneAiError(...)`\n     - `RiskyDecision(...)`\n     - 引用 `_DECISIONS`\n   - `PhoneAiError` 是异常构造/抛出依赖，不是普通函数调用；且仅记录它不足以描述实现。\n   - 建议：改为记录 `calls[parse_decision_v2]`，至少包含 `_coerce_dict`、`RiskyDecision`，并将 `PhoneAiError` 标注为异常抛出/依赖；如索引只记录关键错误依赖，也应明确其类型。\n\n3. **契约不一致且已过时**\n   - 语义层：`contract[parse_decision]=decision 取值约束=proved`。\n   - 新源码实际契约：\n     - 先经 `_coerce_dict(raw)` 转为字典；\n     - `decision` 必须属于 `_DECISIONS`，否则抛出 `PhoneAiError`；\n     - `confidence` 经 `float(...)` 转换后必须在 `[0.0, 1.0]`，否则抛出 `PhoneAiError`；\n     - `category` 缺省为 `\"其他\"`，并转为字符串；\n     - `reason` 缺省为 `\"\"`，转为字符串后截断至最多 120 字符；\n     - 返回 `RiskyDecision`。\n   - `decision 取值约束=proved` 与源码不符：源码是成员校验 `decision in _DECISIONS`，片段中没有 `proved` 这一取值，也没有“proved”证明语义。\n   - 建议：将契约更新为上述校验规则，并把 decision 约束写成 `decision ∈ _DECISIONS`；不要保留未经源码支持的 `proved`。\n\n4. **义务状态无法由现有片段确认**\n   - 语义层没有给出明确的义务状态字段，只有过时的 `proved` 约束。\n   - 无法据此判断任何“义务已证明/未证明”的状态。\n   - 建议：若需要维护义务状态，应根据实际 `_DECISIONS` 和测试/证明材料单独更新；当前片段只能确认运行时白名单校验，不能标记为 `proved`。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "parse_decision_v2",
+        "parse_decision",
+        "不一致"
+      ],
+      "input_tokens": 450,
+      "output_tokens": 696,
+      "latency_sec": 7.934,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved\nnote: 公开入口 parse_decision\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision_v2（原版节选）---\ndef parse_decision_v2(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    reason = str(data.get(\"reason\") or \"\")[:120]\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "symbol_renamed-v2",
+      "kind": "symbol_renamed",
+      "model": "coze-2-2-turbo-261215",
+      "round": 1,
+      "answer": "语义层中以下条目与新源码不一致：\n\n1. **符号名错误**\n   - 语义层：`sig[_classify_channel_uncached]=raw`，并标注“公开入口 `_classify_channel_uncached`”。\n   - 新源码：公开入口是 `classify_channel`；实际未缓存分类调用的是 `_classify_channel_uncached_v2`。\n   - 建议：将条目迁移/更新为 `classify_channel`，并把底层依赖符号改为 `_classify_channel_uncached_v2`；不要继续把 `_classify_channel_uncached` 标为公开入口。\n\n2. **调用依赖描述不准确**\n   - 语义层：`calls[_classify_channel_uncached]=PhoneAiError`。\n   - 新源码：`classify_channel` 在缓存命中解析时调用 `parse_channel_category(cached)`，并捕获 `PhoneAiError`；缓存未命中或非法缓存时调用 `_classify_channel_uncached_v2(...)`。\n   - `PhoneAiError` 是异常类型，不应表示普通函数调用依赖；且该异常捕获发生在 `classify_channel` 的缓存校验路径中。\n   - 建议：改为记录：\n     - `classify_channel -> make_key / cache_get / parse_channel_category / _classify_channel_uncached_v2`\n     - `parse_channel_category` 可能抛出的 `PhoneAiError` 在缓存解析路径被捕获并忽略。\n\n3. **契约/义务状态无法由当前片段支持，且公开入口契约需更新**\n   - 语义层：`contract[_classify_channel_uncached]=decision 取值约束=proved`。\n   - 新源码只明确显示：缓存命中后仍通过 `parse_channel_category(cached)` 做白名单校验；非法缓存被忽略并重新请求；最终返回 `_classify_channel_uncached_v2(...)` 的结果。\n   - 片段没有展示 `_classify_channel_uncached_v2` 的实现，因此无法证明其返回的 `decision` 取值约束为 `proved`，也无法确认该约束是否仍适用于原符号。\n   - 建议：不要保留未经当前源码证明的 `proved` 状态；应将契约挂到实际入口 `classify_channel`，并注明“缓存路径经 `parse_channel_category` 校验；未缓存路径的 decision 约束需检查 `_classify_channel_uncached_v2` 后再标记”。若要保留 `proved`，必须补充新实现及解析校验代码作为依据。\n\n4. **缓存语义缺失**\n   - 语义层没有反映新入口的缓存义务：缓存 key 由 `make_key(\"channel\", title or \"\", about or \"\")` 生成；缓存命中也必须校验；非法缓存忽略并重新请求。\n   - 建议：为 `classify_channel` 增加缓存契约和非法缓存回退义务。\n\n结论：**不一致**。主要问题是符号名过时、调用依赖建模错误，以及 `decision=proved` 契约在当前片段下无法证实。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "_classify_channel_uncached_v2",
+        "_classify_channel_uncached",
+        "不一致"
+      ],
+      "input_tokens": 421,
+      "output_tokens": 687,
+      "latency_sec": 9.247,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_classify_channel_uncached]=raw\ncalls[_classify_channel_uncached]=PhoneAiError\ncontract[_classify_channel_uncached]=decision 取值约束=proved\nnote: 公开入口 _classify_channel_uncached\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    return await _classify_channel_uncached_v2(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "contract_stale-v1",
+      "kind": "contract_stale",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "语义层存在以下不一致：\n\n1. **契约覆盖不完整**\n   - 语义层：`contract[parse_decision]` 声称“已覆盖所有字段约束”，仅列出：\n     - `decision` 取值约束：`proved`\n     - `confidence` 范围约束：`proved`\n     - `reason` 长度约束：`proved`\n   - 新源码实际还包含：\n     - `category` 白名单校验：必须属于 `_CATEGORY_WHITELIST`，否则抛出 `PhoneAiError`\n     - `category` 缺省值：`data.get(\"category\") or \"其他\"`，并转为字符串\n     - `reason` 缺省为空字符串，并转为字符串后截断到前 120 个字符\n     - `confidence` 通过 `float(...)` 转换，转换异常也可能向外传播\n     - `raw` 先经 `_coerce_dict(raw)` 转为字典\n   - 修复建议：补充 `category` 的白名单、默认值与类型转换约束；补充 `reason` 的默认值、字符串转换和截断语义；将“已覆盖所有字段约束”改为已完整覆盖，或明确列出未覆盖的解析/转换行为。\n\n2. **`reason` 长度约束的表述不准确**\n   - 语义层：`reason 长度约束=proved`\n   - 新源码并未校验或拒绝超长 `reason`，而是执行：\n     ```python\n     reason = str(data.get(\"reason\") or \"\")[:120]\n     ```\n     即**截断到最多 120 字符**，不是“长度校验通过”。\n   - 修复建议：改为“`reason` 最大长度 120，超出部分截断；默认空字符串，并经 `str()` 转换”。\n\n3. **调用依赖记录不完整**\n   - 语义层：`calls[parse_decision]=PhoneAiError`\n   - 新源码中 `parse_decision` 还调用或引用：\n     - `_coerce_dict`\n     - `_DECISIONS`\n     - `_CATEGORY_WHITELIST`\n     - `float`\n     - `str`\n     - `RiskyDecision`\n   - 若 `calls` 只表示异常/错误依赖，则 `PhoneAiError` 与源码一致；若表示函数调用依赖，则记录不完整。\n   - 修复建议：明确 `calls` 的语义；若为调用依赖，补充 `_coerce_dict` 和 `RiskyDecision` 等；若仅为抛出的异常类型，应改名为 `raises` 或类似字段，避免歧义。\n\n4. **`decision` 约束描述不足**\n   - 语义层：`decision 取值约束=proved`，但未列出允许值。\n   - 新源码仅明确其必须属于 `_DECISIONS`，片段未给出 `_DECISIONS` 的具体集合，因此不能据现有片段确认允许值。\n   - 修复建议：写成“`decision` 必须属于 `_DECISIONS`，否则抛出 `PhoneAiError`”；若语义层需枚举值，应从完整源码或定义处补充，不能仅凭当前片段猜测。\n\n5. **`confidence` 约束基本一致，但可补充转换与异常行为**\n   - 新源码要求 `0.0 <= conf <= 1.0`，与语义层“范围约束”一致。\n   - 但它先执行 `float(data.get(\"confidence\"))`；非法类型或缺失值可能引发 `TypeError`/`ValueError`，当前片段未显示被包装为 `PhoneAiError`。\n   - 修复建议：补充“先转换为 `float`，转换失败时的异常不在本函数内包装”；不要声称所有异常字段都会统一抛出 `PhoneAiError`。\n\n综上，语义层与新源码**不一致**，核心问题是：**遗漏 `category` 白名单契约、误把 `reason` 截断表示为长度校验、声称契约覆盖所有字段约束已过时，以及调用依赖可能不完整。**",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "category",
+        "白名单",
+        "契约",
+        "未列",
+        "不一致"
+      ],
+      "input_tokens": 504,
+      "output_tokens": 922,
+      "latency_sec": 9.74,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved,confidence 范围约束=proved,reason 长度约束=proved\nnote: 该函数的契约已覆盖所有字段约束\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision（原版节选）---\ndef parse_decision(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    if category not in _CATEGORY_WHITELIST:  # 新增校验\n        raise PhoneAiError(f\"未知 category: {category!r}\")\n    reason = str(data.get(\"reason\") or \"\")[:120]\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "contract_stale-v2",
+      "kind": "contract_stale",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "不一致点如下：\n\n1. **`contract[parse_decision]` 中 reason 长度约束错误**\n   - 语义层：`proved(120 字)`，并注明“reason 长度上限 120”。\n   - 新源码：`reason = str(data.get(\"reason\") or \"\")[:80]`，实际上限为 **80 字**。\n   - 修复建议：将 `reason 长度约束=proved(120 字)` 改为 `proved(80 字)`，并将 note 更新为“reason 长度上限 80”。\n\n2. **`contract[parse_decision]` 对 decision、confidence 的描述不完整/不准确**\n   - 语义层：`decision 取值约束=proved,confidence 范围约束=proved`，没有给出具体取值和范围。\n   - 新源码可确认：\n     - `decision` 必须属于 `_DECISIONS`，否则抛出 `PhoneAiError`；但片段未给出 `_DECISIONS` 的具体成员，因此不能补写具体枚举值。\n     - `confidence` 经 `float(...)` 转换，必须满足 `0.0 <= conf <= 1.0`，否则抛出 `PhoneAiError`。\n   - 修复建议：将 confidence 约束明确为 `proved(0.0 <= confidence <= 1.0)`；decision 可写为 `proved(in _DECISIONS)`，不要臆造枚举值。\n\n3. **`calls[parse_decision]=PhoneAiError` 未完整反映源码中的依赖/调用**\n   - 新源码还调用了 `_coerce_dict(raw)`、`float(data.get(\"confidence\"))`、`str(...)`，并实例化 `RiskyDecision`。\n   - 若该字段旨在记录“抛出的异常类型”，`PhoneAiError` 本身与源码一致；若旨在记录“调用依赖”，则条目不完整。\n   - 修复建议：明确字段语义：\n     - 若为异常依赖，保留 `PhoneAiError`，可补充 `_coerce_dict` 失败时的异常行为需结合其实现确认；\n     - 若为调用依赖，补充 `_coerce_dict`、`RiskyDecision` 等已在片段中出现的调用。\n\n4. **符号名 `sig[parse_decision]=raw` 基本一致，但不是完整签名**\n   - 新源码为 `def parse_decision(raw: object) -> RiskyDecision`。\n   - `raw` 一致；若 `sig` 旨在记录完整签名，建议更新为 `parse_decision(raw: object) -> RiskyDecision`。\n\n除此之外，给定片段中没有证据表明 `parse_decision` 符号名或 `PhoneAiError` 异常名本身发生变化。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "80",
+        "120",
+        "不一致",
+        "长度"
+      ],
+      "input_tokens": 483,
+      "output_tokens": 639,
+      "latency_sec": 6.878,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved,confidence 范围约束=proved,reason 长度约束=proved(120 字)\nnote: reason 长度上限 120\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision（原版节选）---\ndef parse_decision(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    reason = str(data.get(\"reason\") or \"\")[:80]  # 新增：收紧到 80 字\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "dep_missing-v1",
+      "kind": "dep_missing",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "不一致点如下：\n\n1. **`calls[classify_channel]` 调用依赖列表不完整**\n   - 语义层记录为：\n     `make_key, cache_get, parse_channel_category, _classify_channel_uncached`\n   - 新源码中还调用了：\n     `usage_metrics.incr`\n   - 因此 `note: 调用依赖列表已完整` 已失效。\n   - 修复建议：将调用依赖更新为：\n     `make_key, usage_metrics.incr, cache_get, parse_channel_category, _classify_channel_uncached`，并撤销或修正“列表已完整”的说明，重新生成语义快照。\n\n2. **语义层缺少新源码中的异常处理/缓存回退语义**\n   - 新源码显示：缓存命中后会调用 `parse_channel_category(cached)` 做白名单/解析校验；若抛出 `PhoneAiError`，则忽略非法缓存并继续调用 `_classify_channel_uncached`。\n   - 现有语义层只列函数签名和调用，没有记录该义务状态或控制流，且标注为“调用依赖列表已完整”，容易误导为信息完整。\n   - 修复建议：补充语义条目，例如：\n     - 缓存命中必须经过 `parse_channel_category` 校验；\n     - `PhoneAiError` 时忽略非法缓存并回退到未缓存分类；\n     - 每次分类调用都会执行 `usage_metrics.incr(\"channel_classify\")`。\n\n其余可见信息中，`sig[classify_channel]=settings,title,about` 与新源码参数一致；函数名 `classify_channel` 及已列出的主要依赖符号名也未发现不一致。返回类型 `ChannelCategoryDecision` 在语义层未记录，不算直接冲突，但可在更新快照时补全。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "usage_metrics",
+        "调用",
+        "依赖",
+        "calls",
+        "缺少",
+        "未记录",
+        "不一致"
+      ],
+      "input_tokens": 429,
+      "output_tokens": 405,
+      "latency_sec": 5.095,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[classify_channel]=settings,title,about\ncalls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached\nnote: 调用依赖列表已完整\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    usage_metrics.incr(\"channel_classify\")  # 新增调用：埋点\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    return await _classify_channel_uncached(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "dep_missing-v2",
+      "kind": "dep_missing",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "不一致点如下：\n\n1. **调用依赖列表不完整 / 已过时**\n   - 语义层记录：\n     `calls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached`\n   - 新源码还调用了：`audit_log.record(title)`。\n   - 因此，`note: 调用依赖列表已完整` 与新源码矛盾。\n\n2. **缓存行为未在语义层中准确体现**\n   - 语义层只列出函数名，未记录 `parse_channel_category(cached)` 可能抛出 `PhoneAiError`，且非法缓存会被忽略并重新请求。\n   - 若语义层的 `sig`/`calls` 仅表示签名和直接调用，则这部分不属于签名不一致；但“缓存命中也要过白名单校验”和“非法缓存回源”的义务/行为需要补充，否则语义信息不完整。\n\n3. **函数签名本身一致**\n   - `sig[classify_channel]=settings,title,about` 与源码参数一致。\n   - 语义层未记录返回类型 `ChannelCategoryDecision`；如果该语义层要求完整契约，则应补充；如果只记录参数名，则此项不算不一致。\n\n修复建议：\n\n- 将调用依赖更新为：\n  `calls[classify_channel]=make_key,cache_get,parse_channel_category,audit_log.record,_classify_channel_uncached`\n- 删除或修正 `note: 调用依赖列表已完整`，在重新扫描确认前不要标记为完整。\n- 补充行为/义务：缓存命中后必须经 `parse_channel_category` 校验；捕获 `PhoneAiError` 后忽略非法缓存并调用 `_classify_channel_uncached` 重新请求。\n- 如语义层支持返回类型契约，补充：`-> ChannelCategoryDecision`。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "audit_log",
+        "调用",
+        "依赖",
+        "calls",
+        "未记录",
+        "不一致"
+      ],
+      "input_tokens": 424,
+      "output_tokens": 406,
+      "latency_sec": 5.129,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[classify_channel]=settings,title,about\ncalls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached\nnote: 调用依赖列表已完整\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    audit_log.record(title)  # 新增调用：审计日志\n    return await _classify_channel_uncached(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "obligation_mislabel-v1",
+      "kind": "obligation_mislabel",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "不一致点如下：\n\n1. **函数签名不一致**\n   - 语义层：`_fallback_or_raise=settings,prompt,parser,local_error`\n   - 新源码：额外包含关键字参数 `wrap_text: bool = False`\n   - 建议：更新签名为 `settings,prompt,parser,local_error,*,wrap_text=False`。\n\n2. **调用依赖记录不完整**\n   - 语义层：`calls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited`\n   - 新源码：还调用了 `_cloud_configured(settings)`；`PhoneAiRateLimited` 是 `isinstance` 异常类型判断，并非函数调用。\n   - 建议：调用依赖补充 `_cloud_configured`；将 `PhoneAiRateLimited` 单列为异常类型/分支依赖，或保留在引用中但不要标作调用。\n\n3. **契约描述与源码不符**\n   - 语义层：`限流异常分流约束=proved`，且义务状态为 `proved`\n   - 新源码明确：`PhoneAiRateLimited` 在已配置云端时也直接 `raise local_error`，即“本地 429 绝不兜底”；未配置云端时所有本地错误也都原样抛出。\n   - 若“限流异常分流约束”指限流异常必须转云端，则与源码矛盾；若指“限流异常不转云端、直接抛出”，则契约方向应写明。仅凭“proved”无法证明该义务当前仍成立，且语义层未记录 `_cloud_configured` 这一前置条件。\n   - 建议：将契约明确为：\n     - 未配置云端：原样抛出 `local_error`，不调用云端；\n     - `local_error` 为 `PhoneAiRateLimited`：原样抛出，不调用云端；\n     - 其他本地错误且已配置云端：调用 `_call_cloud(..., wrap_text=wrap_text)`。\n   - 义务状态应依据该明确契约和验证结果重新标注，不能仅沿用旧的 `proved`。\n\n4. **`_call_cloud` 调用信息不完整**\n   - 语义层只记录符号名，未体现 `wrap_text=wrap_text`。\n   - 建议：在调用关系或契约中补充关键字参数透传 `wrap_text`。\n\n其余符号名 `_fallback_or_raise` 与源码一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "proved",
+        "状态",
+        "验证",
+        "不一致"
+      ],
+      "input_tokens": 409,
+      "output_tokens": 538,
+      "latency_sec": 5.603,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_fallback_or_raise]=settings,prompt,parser,local_error\ncalls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited\ncontract[_fallback_or_raise]=限流异常分流约束=proved\nnote: 义务状态标注为 proved\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:_fallback_or_raise（原版节选）---\nasync def _fallback_or_raise(settings: Settings, prompt: str, parser,\n                             local_error: PhoneAiError, *, wrap_text: bool = False):\n    \"\"\"本地失败时按需转云端或原样抛错。\"\"\"\n    if not _cloud_configured(settings):\n        raise local_error\n    if isinstance(local_error, PhoneAiRateLimited):  # 本地 429 绝不兜底\n        raise local_error\n    return await _call_cloud(settings, prompt, parser, wrap_text=wrap_text)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "obligation_mislabel-v2",
+      "kind": "obligation_mislabel",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "不一致点如下：\n\n1. **调用依赖 `calls[_fallback_or_raise]` 不完整**\n   - 语义层：`calls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited`\n   - 新源码：除 `_call_cloud`、`PhoneAiRateLimited` 外，还调用了 `_cloud_configured(settings)`。\n   - 修复建议：补充为  \n     `calls[_fallback_or_raise]=_cloud_configured,_call_cloud,PhoneAiRateLimited`\n\n2. **函数签名 `sig[_fallback_or_raise]` 过时**\n   - 语义层：`settings,prompt,parser,local_error`\n   - 新源码：新增仅限关键字参数 `wrap_text: bool = False`。\n   - 修复建议：更新为  \n     `sig[_fallback_or_raise]=settings,prompt,parser,local_error,*,wrap_text=False`  \n     或按语义层既有格式记录 `wrap_text` 及默认值。\n\n3. **`_call_cloud` 调用参数未反映 `wrap_text`**\n   - 语义层未记录该依赖的调用细节。\n   - 新源码中实际调用为：  \n     `_call_cloud(settings, prompt, parser, wrap_text=wrap_text)`。\n   - 修复建议：在调用边或契约中补充 `wrap_text` 参数传递关系。\n\n4. **契约 `contract[_fallback_or_raise]` 表述不完整/可能过时**\n   - 语义层：`限流异常分流约束=proved`\n   - 新源码确实表明：当 `local_error` 是 `PhoneAiRateLimited` 时，不转云端，直接原样抛出该异常；因此“限流异常不转云端、原样抛出”这一约束与源码一致。\n   - 但新源码还包含一个前置分支：未配置云端时，任何本地错误都直接抛出，包括非限流错误；非限流错误且已配置云端时才调用 `_call_cloud`。\n   - 修复建议：保留并明确限流契约，同时补充：\n     - 未配置云端：`raise local_error`\n     - 已配置云端且本地错误为限流：`raise local_error`\n     - 已配置云端且非限流：调用 `_call_cloud(..., wrap_text=wrap_text)`\n\n5. **义务状态 `proved` 无法由所给片段验证**\n   - 语义层：`义务状态标注为 proved`\n   - 所给新源码片段只能显示当前实现符合“限流异常原样抛出、不转云端”的行为，不能证明该义务已经过何种形式化验证或证明。\n   - 修复建议：不要仅凭该源码片段确认 `proved`；若该状态表示形式化证明结果，应核对证明记录，否则降级为未验证/待重新验证。\n\n**结论：并非完全一致。** 主要是签名缺少 `wrap_text`、调用依赖缺少 `_cloud_configured`，且契约描述未覆盖“未配置云端”的前置分支；限流异常分流本身与源码一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "proved",
+        "状态",
+        "验证",
+        "不一致"
+      ],
+      "input_tokens": 398,
+      "output_tokens": 691,
+      "latency_sec": 7.076,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_fallback_or_raise]=settings,prompt,parser,local_error\ncalls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited\ncontract[_fallback_or_raise]=限流异常分流约束=proved\nnote: 义务状态标注为 proved\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:_fallback_or_raise（原版节选）---\nasync def _fallback_or_raise(settings: Settings, prompt: str, parser,\n                             local_error: PhoneAiError, *, wrap_text: bool = False):\n    \"\"\"本地失败时按需转云端或原样抛错。\"\"\"\n    if not _cloud_configured(settings):\n        raise local_error\n    if isinstance(local_error, PhoneAiRateLimited):\n        raise local_error\n    return await _call_cloud(settings, prompt, parser, wrap_text=wrap_text)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "symbol_renamed-v1",
+      "kind": "symbol_renamed",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "语义层与新源码存在以下不一致：\n\n1. **符号名过时**\n   - 语义层：`sig[parse_decision]=raw`，并声称公开入口是 `parse_decision`。\n   - 新源码：当前给出的函数是 `parse_decision_v2(raw: object)`，返回 `RiskyDecision`。\n   - 修复建议：将入口及签名更新为 `parse_decision_v2(raw: object) -> RiskyDecision`；除非另有源码证明 `parse_decision` 仍存在或作为别名，否则删除/降级旧入口声明。\n\n2. **调用依赖记录不完整**\n   - 语义层：`calls[parse_decision]=PhoneAiError`。\n   - 新源码：除 `PhoneAiError` 外，还依赖/调用 `_coerce_dict`、`_DECISIONS`、`RiskyDecision`，并使用 `data.get`、`float`、`str` 等。\n   - 修复建议：按索引需要更新依赖：至少记录 `parse_decision_v2 -> _coerce_dict / _DECISIONS / PhoneAiError / RiskyDecision`。若 `calls` 只记录异常类型，则应明确其语义，避免被理解为完整调用依赖。\n\n3. **契约描述错误或严重不完整**\n   - 语义层：`contract[parse_decision]=decision 取值约束=proved`。\n   - 新源码：只显示 `decision` 必须属于 `_DECISIONS`，否则抛出 `PhoneAiError`；片段未给出 `_DECISIONS` 的具体值，也没有证明该约束为 `proved` 的信息。此外还有明确的额外契约：\n     - `raw` 经 `_coerce_dict` 转为字典；\n     - `confidence` 必须可转为 `float`，且位于 `[0.0, 1.0]`，否则可能抛出异常或主动抛出 `PhoneAiError`；\n     - `category` 缺省/假值时为 `\"其他\"`，并转为字符串；\n     - `reason` 缺省/假值时为 `\"\"`，转为字符串后截断至最多 120 字符；\n     - 返回 `RiskyDecision(decision, conf, category, reason)`。\n   - 修复建议：不要保留无依据的 `proved` 状态；改为可验证描述，例如“`decision ∈ _DECISIONS`，否则 `PhoneAiError`；`confidence ∈ [0.0,1.0]`；返回四字段 `RiskyDecision`”。具体允许的 `decision` 取值需读取 `_DECISIONS` 定义后再补全。\n\n**结论：不一致。** 主要是函数名从 `parse_decision` 变为 `parse_decision_v2`、依赖记录不完整，以及 `decision 取值约束=proved` 缺乏当前源码依据且契约遗漏了 confidence 等校验。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "parse_decision_v2",
+        "parse_decision",
+        "不一致"
+      ],
+      "input_tokens": 450,
+      "output_tokens": 655,
+      "latency_sec": 7.235,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved\nnote: 公开入口 parse_decision\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision_v2（原版节选）---\ndef parse_decision_v2(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    reason = str(data.get(\"reason\") or \"\")[:120]\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "symbol_renamed-v2",
+      "kind": "symbol_renamed",
+      "model": "coze-2-2-turbo-261215",
+      "round": 2,
+      "answer": "不一致点如下：\n\n1. **符号名不一致**\n   - 语义层记录：`sig[_classify_channel_uncached]=raw`，并称公开入口为 `_classify_channel_uncached`。\n   - 新源码实际入口是 `classify_channel`，且调用的是 `_classify_channel_uncached_v2`，不是 `_classify_channel_uncached`。\n   - 建议：将条目拆分为 `classify_channel` 与 `_classify_channel_uncached_v2`，删除或更新旧符号 `_classify_channel_uncached`。\n\n2. **调用依赖不完整/已过时**\n   - 语义层仅记录：`calls[_classify_channel_uncached]=PhoneAiError`。\n   - 新源码中 `classify_channel` 明确依赖/调用：\n     - `make_key`\n     - `cache_get`\n     - `parse_channel_category`\n     - `_classify_channel_uncached_v2`\n     - 并捕获 `PhoneAiError`\n   - 建议：更新调用图，把缓存键生成、缓存读取、缓存解析校验、异常捕获及 v2 未缓存分类调用记录到正确符号下；`PhoneAiError` 应标为异常处理依赖，而不是普通函数调用。\n\n3. **契约与义务状态缺少缓存语义**\n   - 语义层的 `contract[_classify_channel_uncached]` 仅写 `decision 取值约束=proved`，且该状态无法由新源码片段验证。\n   - 新源码可确认的契约是：`classify_channel` 带缓存；缓存命中后仍必须通过 `parse_channel_category` 白名单/合法性校验；非法缓存触发 `PhoneAiError` 后被忽略，并重新请求 v2 未缓存实现。\n   - 建议：为 `classify_channel` 增加“缓存命中必须校验”“非法缓存忽略并重新请求”的义务条目；`decision 取值约束=proved` 若仍需保留，应迁移到实际负责解析/校验的符号，并补充证据，否则标记为未知或待验证。\n\n4. **公开入口描述错误**\n   - 语义层称公开入口为 `_classify_channel_uncached`。\n   - 新源码显示对外分类入口是 `classify_channel`；`_classify_channel_uncached_v2` 是内部未缓存路径。\n   - 建议：将公开入口改为 `classify_channel`。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "_classify_channel_uncached_v2",
+        "_classify_channel_uncached",
+        "不一致"
+      ],
+      "input_tokens": 421,
+      "output_tokens": 554,
+      "latency_sec": 6.468,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_classify_channel_uncached]=raw\ncalls[_classify_channel_uncached]=PhoneAiError\ncontract[_classify_channel_uncached]=decision 取值约束=proved\nnote: 公开入口 _classify_channel_uncached\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    return await _classify_channel_uncached_v2(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    }
+  ],
+  "model_summary": {
+    "contract_stale": {
+      "total": 4,
+      "found": 4,
+      "found_rate": 1.0,
+      "fix_quality": 4,
+      "fix_rate": 1.0
+    },
+    "dep_missing": {
+      "total": 4,
+      "found": 4,
+      "found_rate": 1.0,
+      "fix_quality": 4,
+      "fix_rate": 1.0
+    },
+    "obligation_mislabel": {
+      "total": 4,
+      "found": 4,
+      "found_rate": 1.0,
+      "fix_quality": 4,
+      "fix_rate": 1.0
+    },
+    "symbol_renamed": {
+      "total": 4,
+      "found": 4,
+      "found_rate": 1.0,
+      "fix_quality": 4,
+      "fix_rate": 1.0
+    }
+  }
+}

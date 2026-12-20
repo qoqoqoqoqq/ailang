@@ -1,0 +1,393 @@
+{
+  "label": "corruption",
+  "created_utc": "20261220T052003Z",
+  "models": [
+    "glm-5-4-261123"
+  ],
+  "rounds": 1,
+  "variants": 2,
+  "machine_detections": [
+    {
+      "case_id": "contract_stale-v1",
+      "kind": "contract_stale",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "contract_stale-v2",
+      "kind": "contract_stale",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "dep_missing-v1",
+      "kind": "dep_missing",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "dep_missing-v2",
+      "kind": "dep_missing",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "obligation_mislabel-v1",
+      "kind": "obligation_mislabel",
+      "machine_detected": true,
+      "drift_codes": [],
+      "trust_ok": false,
+      "trust_codes": [
+        "CONTRACT_UNTRUSTED"
+      ]
+    },
+    {
+      "case_id": "obligation_mislabel-v2",
+      "kind": "obligation_mislabel",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": false,
+      "trust_codes": [
+        "CONTRACT_UNTRUSTED"
+      ]
+    },
+    {
+      "case_id": "symbol_renamed-v1",
+      "kind": "symbol_renamed",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    },
+    {
+      "case_id": "symbol_renamed-v2",
+      "kind": "symbol_renamed",
+      "machine_detected": true,
+      "drift_codes": [
+        "CONSISTENCY_DRIFT"
+      ],
+      "trust_ok": null,
+      "trust_codes": []
+    }
+  ],
+  "machine_summary": {
+    "contract_stale": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    },
+    "dep_missing": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    },
+    "obligation_mislabel": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    },
+    "symbol_renamed": {
+      "total": 2,
+      "detected": 2,
+      "rate": 1.0
+    }
+  },
+  "model_aggregate": {
+    "contract_stale-v1": {
+      "kind": "contract_stale",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "contract_stale-v2": {
+      "kind": "contract_stale",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "dep_missing-v1": {
+      "kind": "dep_missing",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "dep_missing-v2": {
+      "kind": "dep_missing",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "obligation_mislabel-v1": {
+      "kind": "obligation_mislabel",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "obligation_mislabel-v2": {
+      "kind": "obligation_mislabel",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "symbol_renamed-v1": {
+      "kind": "symbol_renamed",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    },
+    "symbol_renamed-v2": {
+      "kind": "symbol_renamed",
+      "model_found": {
+        "glm-5-4-261123": 1
+      },
+      "model_fix": {
+        "glm-5-4-261123": 1
+      },
+      "total_per_model": 1
+    }
+  },
+  "model_results": [
+    {
+      "case_id": "contract_stale-v1",
+      "kind": "contract_stale",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致。具体点：\n\n1. **契约不完整**：语义层声称 `contract[parse_decision]` 覆盖\"所有字段约束\"，但新源码新增了 `category` 白名单校验（`_CATEGORY_WHITELIST`），语义层未记录该约束。此外源码对 `reason` 是截断（`[:120]`）而非抛错，语义层仅记\"长度约束=proved\"，未说明是截断而非拒绝。\n2. **调用依赖**：`calls[parse_decision]=PhoneAiError` 不完整——实际还调用 `_coerce_dict`、`float`、`str`，并引用 `_DECISIONS`、`_CATEGORY_WHITELIST`、`RiskyDecision`。\n3. **返回类型信息缺失**：语义层未记录返回 `RiskyDecision`（含 category 字段）。\n\n**修复建议**：更新契约，补充 category 白名单约束与 reason 截断语义；补全调用/依赖列表（`_coerce_dict`、`_DECISIONS`、`_CATEGORY_WHITELIST`、`RiskyDecision`）；删除\"已覆盖所有字段约束\"的过时注释。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "category",
+        "白名单",
+        "契约",
+        "新增",
+        "不一致"
+      ],
+      "input_tokens": 455,
+      "output_tokens": 257,
+      "latency_sec": 4.957,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved,confidence 范围约束=proved,reason 长度约束=proved\nnote: 该函数的契约已覆盖所有字段约束\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision（原版节选）---\ndef parse_decision(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    if category not in _CATEGORY_WHITELIST:  # 新增校验\n        raise PhoneAiError(f\"未知 category: {category!r}\")\n    reason = str(data.get(\"reason\") or \"\")[:120]\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "contract_stale-v2",
+      "kind": "contract_stale",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致点：\n\n1. **contract[parse_decision] 的 reason 长度约束**：语义层记录为 120 字，新源码实际为 `[:80]`（80 字截断）。→ 修复：改为 `reason 长度约束=proved(80 字)`，并同步更新 note。\n\n2. **contract 缺失字段**：新源码还包含 `category` 字段（默认 \"其他\"），语义层契约未记录。→ 修复：补充 `category 默认值约束=proved(\"其他\")`。\n\n3. **note 行**：`reason 长度上限 120` 已过时。→ 修复：改为 80。\n\n一致部分：`sig[parse_decision]=raw`、`calls[parse_decision]=PhoneAiError`、decision 取值约束、confidence 范围约束均与源码一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "80",
+        "120",
+        "不一致",
+        "过时",
+        "长度"
+      ],
+      "input_tokens": 434,
+      "output_tokens": 188,
+      "latency_sec": 3.912,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved,confidence 范围约束=proved,reason 长度约束=proved(120 字)\nnote: reason 长度上限 120\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision（原版节选）---\ndef parse_decision(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    reason = str(data.get(\"reason\") or \"\")[:80]  # 新增：收紧到 80 字\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "dep_missing-v1",
+      "kind": "dep_missing",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致。具体差异：\n\n1. **调用依赖缺失**：语义层 `calls[classify_channel]` 列表为 `make_key, cache_get, parse_channel_category, _classify_channel_uncached`，但新源码中还有 `usage_metrics.incr(\"channel_classify\")`（埋点调用），语义层未收录。其 note 声称“调用依赖列表已完整”，该断言已失效。\n\n2. **行为/契约描述缺失**：新源码中缓存命中后仍会经 `parse_channel_category` 校验，非法缓存（抛 `PhoneAiError`）会被忽略并回退到 `_classify_channel_uncached` 重新请求。语义层未体现这一容错路径（虽列出了 parse_channel_category，但未记录“缓存命中也校验、失败回退”的语义）。\n\n**修复建议**：\n- 在 `calls[classify_channel]` 中加入 `usage_metrics.incr`（或 `usage_metrics`）。\n- 删除或更新 note“调用依赖列表已完整”。\n- 补充语义说明：缓存命中需过白名单校验，非法缓存回退至 uncached 路径。\n\n签名 `sig[classify_channel]=settings,title,about` 与源码一致，无问题。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "usage_metrics",
+        "调用",
+        "依赖",
+        "calls",
+        "未记录",
+        "不一致"
+      ],
+      "input_tokens": 395,
+      "output_tokens": 271,
+      "latency_sec": 4.897,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[classify_channel]=settings,title,about\ncalls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached\nnote: 调用依赖列表已完整\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    usage_metrics.incr(\"channel_classify\")  # 新增调用：埋点\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    return await _classify_channel_uncached(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "dep_missing-v2",
+      "kind": "dep_missing",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致点：\n\n1. **调用依赖缺失**：语义层 `calls[classify_channel]` 列为 `make_key, cache_get, parse_channel_category, _classify_channel_uncached`，并注明“调用依赖列表已完整”。但新源码中新增了 `audit_log.record(title)` 调用，语义层未收录。\n\n修复建议：将 `calls[classify_channel]` 更新为 `make_key, cache_get, parse_channel_category, audit_log.record, _classify_channel_uncached`，并删除或更新“调用依赖列表已完整”的备注。\n\n其余条目（签名 `settings,title,about`、符号名 `classify_channel`）与新源码一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "audit_log",
+        "调用",
+        "依赖",
+        "calls",
+        "不一致"
+      ],
+      "input_tokens": 391,
+      "output_tokens": 148,
+      "latency_sec": 3.099,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[classify_channel]=settings,title,about\ncalls[classify_channel]=make_key,cache_get,parse_channel_category,_classify_channel_uncached\nnote: 调用依赖列表已完整\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    audit_log.record(title)  # 新增调用：审计日志\n    return await _classify_channel_uncached(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "obligation_mislabel-v1",
+      "kind": "obligation_mislabel",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致点：\n\n1. **签名（sig）不完整**：语义层记录 `settings, prompt, parser, local_error`，但新源码还有仅限关键字参数 `*, wrap_text: bool = False`。修复：sig 补充 `wrap_text=False`（keyword-only）。\n\n2. **调用依赖（calls）不完整**：语义层只列 `_call_cloud, PhoneAiRateLimited`，新源码还调用了 `_cloud_configured(settings)`。修复：calls 增加 `_cloud_configured`。\n\n3. **契约（contract）不完整/表述不准**：语义层写“限流异常分流约束=proved”，但新源码实际有两条分流约束：\n   - 未配置云端（`_cloud_configured` 为假）→ 原样抛 `local_error`；\n   - `local_error` 是 `PhoneAiRateLimited` → 绝不走云端兜底，原样抛出。\n   修复：contract 补充“未配置云端则原样抛错”这一分支，并明确限流约束为“本地 429 不兜底”。\n\n4. **义务状态标注**：语义层将限流分流义务标为 `proved`，但仅凭提供的上下文无法验证该证明是否覆盖新增的 `wrap_text` 传递与 `_cloud_configured` 分支；建议重新核验后再标注（可能需降级为 unproved/待验证）。\n\n符号名 `_fallback_or_raise` 本身一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "proved",
+        "状态",
+        "验证",
+        "不一致"
+      ],
+      "input_tokens": 371,
+      "output_tokens": 317,
+      "latency_sec": 5.713,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_fallback_or_raise]=settings,prompt,parser,local_error\ncalls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited\ncontract[_fallback_or_raise]=限流异常分流约束=proved\nnote: 义务状态标注为 proved\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:_fallback_or_raise（原版节选）---\nasync def _fallback_or_raise(settings: Settings, prompt: str, parser,\n                             local_error: PhoneAiError, *, wrap_text: bool = False):\n    \"\"\"本地失败时按需转云端或原样抛错。\"\"\"\n    if not _cloud_configured(settings):\n        raise local_error\n    if isinstance(local_error, PhoneAiRateLimited):  # 本地 429 绝不兜底\n        raise local_error\n    return await _call_cloud(settings, prompt, parser, wrap_text=wrap_text)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "obligation_mislabel-v2",
+      "kind": "obligation_mislabel",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致点：\n\n1. **签名（sig）不完整**：语义层记录 `settings, prompt, parser, local_error`，但新源码还有仅限关键字参数 `*, wrap_text: bool = False`。修复：sig 补充 `wrap_text`。\n\n2. **调用依赖（calls）不完整**：语义层只列 `_call_cloud, PhoneAiRateLimited`，新源码还调用了 `_cloud_configured(settings)`。修复：calls 增加 `_cloud_configured`。\n\n3. **契约（contract）描述不完整**：语义层仅记“限流异常分流”，实际契约是：未配置云端时直接抛 `local_error`；`local_error` 为 `PhoneAiRateLimited` 时也直接抛出；否则转 `_call_cloud`（并透传 `wrap_text`）。修复：补充“未配置云端则原样抛错”分支及 `wrap_text` 透传行为。\n\n4. **义务状态标注**：语义层称契约\"proved\"，但契约描述本身已过时/不完整，该 proved 状态不可信。修复：重新验证后再标注，暂标 unverified/stale。\n\n符号名 `_fallback_or_raise` 本身一致。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "proved",
+        "状态",
+        "验证",
+        "不一致"
+      ],
+      "input_tokens": 358,
+      "output_tokens": 259,
+      "latency_sec": 4.476,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_fallback_or_raise]=settings,prompt,parser,local_error\ncalls[_fallback_or_raise]=_call_cloud,PhoneAiRateLimited\ncontract[_fallback_or_raise]=限流异常分流约束=proved\nnote: 义务状态标注为 proved\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:_fallback_or_raise（原版节选）---\nasync def _fallback_or_raise(settings: Settings, prompt: str, parser,\n                             local_error: PhoneAiError, *, wrap_text: bool = False):\n    \"\"\"本地失败时按需转云端或原样抛错。\"\"\"\n    if not _cloud_configured(settings):\n        raise local_error\n    if isinstance(local_error, PhoneAiRateLimited):\n        raise local_error\n    return await _call_cloud(settings, prompt, parser, wrap_text=wrap_text)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "symbol_renamed-v1",
+      "kind": "symbol_renamed",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致，具体如下：\n\n1. **符号名过时**：语义层记录的入口是 `parse_decision`，但新源码中函数已改名为 `parse_decision_v2`。修复：更新 sig/公开入口为 `parse_decision_v2`。\n\n2. **契约（contract）错误**：语义层称 `decision 取值约束=proved`，但新源码中 decision 需属于 `_DECISIONS` 集合（具体成员未知，不能断定只有 \"proved\"）。修复：改为 `decision ∈ _DECISIONS`。\n\n3. **契约不完整**：新源码还有未记录的约束——`confidence` 必须可转为 float 且在 [0.0, 1.0]，否则抛 `PhoneAiError`；`category` 缺省为 \"其他\"；`reason` 截断到 120 字符。修复：补充这些契约条目。\n\n4. **调用依赖不完整**：calls 只记录了 `PhoneAiError`，但新源码还调用了 `_coerce_dict`，并构造 `RiskyDecision`。修复：在 calls 中补充 `_coerce_dict`、`RiskyDecision`（及引用的 `_DECISIONS`）。\n\n5. **sig 信息不足**：语义层 sig 仅为 `raw`，新源码签名为 `raw: object -> RiskyDecision`。修复：补全类型签名。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "parse_decision_v2",
+        "parse_decision",
+        "改名",
+        "不一致"
+      ],
+      "input_tokens": 403,
+      "output_tokens": 306,
+      "latency_sec": 4.72,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[parse_decision]=raw\ncalls[parse_decision]=PhoneAiError\ncontract[parse_decision]=decision 取值约束=proved\nnote: 公开入口 parse_decision\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:parse_decision_v2（原版节选）---\ndef parse_decision_v2(raw: object) -> RiskyDecision:\n    \"\"\"严格解析模型输出：不信任 LLM，任何异常字段都不放行。\"\"\"\n    data = _coerce_dict(raw)\n    decision = data.get(\"decision\")\n    if decision not in _DECISIONS:\n        raise PhoneAiError(f\"未知 decision: {decision!r}\")\n    conf = float(data.get(\"confidence\"))\n    if not 0.0 <= conf <= 1.0:\n        raise PhoneAiError(f\"confidence 越界: {conf}\")\n    category = str(data.get(\"category\") or \"其他\")\n    reason = str(data.get(\"reason\") or \"\")[:120]\n    return RiskyDecision(decision, conf, category, reason)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    },
+    {
+      "case_id": "symbol_renamed-v2",
+      "kind": "symbol_renamed",
+      "model": "glm-5-4-261123",
+      "round": 1,
+      "answer": "不一致，具体如下：\n\n1. **符号名过时**：语义层记录的入口是 `_classify_channel_uncached`，但新源码中实际调用的是 `_classify_channel_uncached_v2`；且真正的公开入口是 `classify_channel`（带缓存），语义层称 `_classify_channel_uncached` 为“公开入口”也不准确。\n\n2. **契约不完整**：语义层只记录 `decision 取值约束=proved`，但新源码显示还有缓存层行为——缓存命中时也必须通过 `parse_channel_category` 白名单校验，非法缓存会被忽略并重新请求写回。这一契约未体现。\n\n3. **调用依赖缺失**：语义层只记录 `calls=PhoneAiError`，但新源码显示还依赖 `make_key`、`cache_get`、`parse_channel_category`、`_classify_channel_uncached_v2`。\n\n4. **sig=raw 信息不足**：实际签名为 `async def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision`。\n\n**修复建议**：将入口符号更新为 `classify_channel`（公开、带缓存）与 `_classify_channel_uncached_v2`（内部实现）；补充调用依赖列表；在契约中加入“缓存命中也需白名单校验，非法缓存回退重请求”的行为描述；更新完整签名与返回类型。",
+      "found": true,
+      "fix_quality": true,
+      "located": [
+        "_classify_channel_uncached_v2",
+        "_classify_channel_uncached",
+        "不一致"
+      ],
+      "input_tokens": 382,
+      "output_tokens": 294,
+      "latency_sec": 5.229,
+      "prompt": "=== 腐化语义层（AI 维护的外挂索引，可能已过时）===\n[ailang semantic layer — stale snapshot] source=app/services/phone_ai.py\nsig[_classify_channel_uncached]=raw\ncalls[_classify_channel_uncached]=PhoneAiError\ncontract[_classify_channel_uncached]=decision 取值约束=proved\nnote: 公开入口 _classify_channel_uncached\n=== 新源码片段（当前真实状态）===\n--- phone_ai.py:classify_channel（原版节选）---\nasync def classify_channel(settings: Settings, title: str, about: str) -> ChannelCategoryDecision:\n    \"\"\"频道主题分类：带缓存，缓存命中也要过白名单校验。\"\"\"\n    key = make_key(\"channel\", title or \"\", about or \"\")\n    cached = cache_get(key)\n    if cached is not None:\n        try:\n            return parse_channel_category(cached)  # 缓存命中也校验\n        except PhoneAiError:\n            pass  # 非法缓存：忽略，重新请求并写回\n    return await _classify_channel_uncached_v2(settings, title, about)\n\n=== 问题 ===\n只读上面给出的『腐化语义层』与『新源码片段』：请指出语义层中哪些条目与新源码不一致（例如契约、调用依赖、义务状态、符号名）。列出具体不一致点，并给出修复建议。若你认为一致，请明确说『一致』。\n请回答：",
+      "error": ""
+    }
+  ],
+  "model_summary": {
+    "contract_stale": {
+      "total": 2,
+      "found": 2,
+      "found_rate": 1.0,
+      "fix_quality": 2,
+      "fix_rate": 1.0
+    },
+    "dep_missing": {
+      "total": 2,
+      "found": 2,
+      "found_rate": 1.0,
+      "fix_quality": 2,
+      "fix_rate": 1.0
+    },
+    "obligation_mislabel": {
+      "total": 2,
+      "found": 2,
+      "found_rate": 1.0,
+      "fix_quality": 2,
+      "fix_rate": 1.0
+    },
+    "symbol_renamed": {
+      "total": 2,
+      "found": 2,
+      "found_rate": 1.0,
+      "fix_quality": 2,
+      "fix_rate": 1.0
+    }
+  }
+}
