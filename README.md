@@ -27,8 +27,22 @@
 | **本地 Web 应用** | ✅ 可用 | `ailang-server --ui` → `/gui` | NiceGUI 挂在现有 FastAPI 内核上，查看函数/依赖/effect、漂移可视化 |
 | **Agent Skill 包** | ✅ 可用 | 加载 `skills/ailang/` | 标准 `SKILL.md`（agentskills 规范）+ 脚本，供 Claude Code / DSH / Cursor 等 agent 加载调用 |
 | **编辑器接口** | ✅ 可用 | `ailang-lsp --root <path>` | pygls LSP 服务（hover 显示语义骨架）+ HTTP/OpenAPI；具体插件留给社区 |
+| **MCP 工具层** | ✅ 可用 | `ailang-mcp` | 薄 stdio JSON-RPC 2.0 工具层（parse/query/schema/budget），业务逻辑零分叉；供 MCP 客户端挂载 |
 
 宿主语言支持：Python（标准库 `ast`）、TypeScript/TSX、Rust、Go、C（tree-sitter，可选依赖 `pip install -e '.[multilang]'`）。`/api/parse` 默认按扩展名自动探测主语言，也可显式传 `language`（`python`/`typescript`/`rust`/`go`/`c`）。语义契约的 LLM 补全留了 `ContractEnricher` 扩展点，尚未实现。
+
+### P1 级增强能力（已落地）
+
+在「三入口可用 MVP」之上，ROADMAP 的 P1 级（借鉴架构 / 补强差异点）六项能力已全部实现，均经统一内核暴露、零逻辑分叉：
+
+| 能力 | 模块 | 内核端点 | 说明 |
+|---|---|---|---|
+| 契约可信补强 | `ledger.py` | `POST /api/ledger` | 义务三态账本（checked/skipped/unknown，缺验证环境绝不算 proved）+ 两级空洞 + 契约放宽反作弊（`CONTRACT_WEAKENED`） |
+| 跨语言稳定 symbol ID | `symbols.py` | `POST /api/symbols` | `ailang:<lang>:<path>:<name>:<role>` 锚点，区分重命名/移动/真漂移/增删，重命名用指纹 Jaccard 弱证据 |
+| 漂移可视化架构 | `drift_report.py` | `POST /api/drift-report` | 借鉴 Evidently 三层（Report/Test Suite/时间线），历史漂移可 diff，输出 SARIF 子集供编辑器复用 |
+| effect 规则外置 | `effect_rules.py` | `GET /api/effect-rules`、`POST /api/effect-rules/match` | `rules/effects.yaml` 可读规则文件，纯标准库解析无新依赖，口径与 adapter 对齐 |
+| MCP 工具层 | `mcp_server.py` | `ailang-mcp` | 薄 stdio JSON-RPC 2.0，四工具只读注解，业务直调内核函数不经 HTTP |
+| Skeleton + 按需 hydrate | `schema.py` | `POST /api/schema` | 骨架作默认上下文，按函数名展开完整语义（此能力在 P0 三项中先行落地，此处归并记录） |
 
 ## 安装
 
@@ -94,7 +108,7 @@ curl -X POST http://127.0.0.1:8765/api/parse \
 
 服务重启后，`query` / `check-drift` 会优先从 `.ailang/` 加载，语义层不丢失。`/api/parse` 加 `"persist": true` 可在解析时直接落盘。这一设计兼顾「机器友好可 diff」与「人可读可审核」，与 `tokenopt.py` 的紧凑编码/美化渲染思路一致。
 
-接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`，以及遥测的 `/api/telemetry/status|export|clear`。
+接口契约见自动生成的 `/openapi.json`。完整端点：`/health`、`/api/parse`、`/api/query`、`/api/check-drift`、`/api/budget`、`/api/schema`，P1 级新增 `/api/symbols`、`/api/effect-rules`、`/api/effect-rules/match`、`/api/drift-report`、`/api/ledger`，以及遥测的 `/api/telemetry/status|export|clear`。
 
 ### 三个入口各自用法
 
@@ -152,7 +166,7 @@ assert result.trusted is False  # ERROR：仅假定不被严格模式接受
 assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 ```
 
-## 功能清单（12 个模块，全部已实现）
+## 功能清单（18 个模块，全部已实现）
 
 <details>
 <summary>P0（MVP 核心）</summary>
@@ -179,6 +193,20 @@ assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 | `tokenopt.py` | Token 优化语法（紧凑编码 + 人审核美化渲染） | SimPy (ISSTA'24) |
 | `crosslang.py` | 跨语言统一语义 IR（多宿主发射 + 平台支持） | BAML |
 | `history.py` | 语义演化历史（决策版本与理由） | ASE 2026 注释误导推导 |
+
+</details>
+
+<details>
+<summary>架构补强（P1 级）</summary>
+
+| 模块 | 功能 | 依据 |
+|---|---|---|
+| `ledger.py` | 契约账本三态对账 + 两级空洞 + 反作弊放宽检测 | Onus ledger + vacuity |
+| `symbols.py` | 跨语言稳定 symbol ID + 重命名/移动/漂移分类 | SCIP `symbol:role` |
+| `drift_report.py` | 漂移 Report/Test Suite/时间线 + SARIF 子集 | Evidently 三层架构（只借结构） |
+| `effect_rules.py` | effect 规则外置、纯标准库解析 | ast-grep YAML 规则 |
+| `mcp_server.py` | 薄 stdio MCP 工具层（零逻辑分叉） | MCP 双传输 |
+| `server.py` / `webui.py` / `lsp.py` | 统一 HTTP 内核 + 三入口适配器 | 调研 §3/§6 |
 
 </details>
 
@@ -235,8 +263,8 @@ python experiments/export_telemetry.py -o my-metrics.json   # 导出后自行检
 ## 开发
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 329 tests
-.venv/bin/python -m pytest tests/ -q --cov=ailang  # 17 模块
+.venv/bin/python -m pytest tests/ -q          # 480+ tests
+.venv/bin/python -m pytest tests/ -q --cov=ailang  # 18 模块
 ```
 
 ## 设计文档

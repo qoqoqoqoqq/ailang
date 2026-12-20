@@ -10,6 +10,11 @@
 - POST /api/check-drift        独立校验语义层是否漂移
 - POST /api/budget             语义字段排名 + token 预算选择
 - POST /api/schema             稳定 XML 语义上下文（三级 inclusion + 按需 hydrate）
+- POST /api/symbols            两版符号集合分类（重命名/移动/漂移/增删）
+- GET  /api/effect-rules       查看外置 effect 规则（rules/effects.yaml）
+- POST /api/effect-rules/match 调用名 → effect 类别（按规则文件）
+- POST /api/drift-report       漂移报告 + 断言 + 时间线 + SARIF 子集
+- POST /api/ledger             契约账本对账（三态/空洞/反作弊）
 - GET  /api/telemetry/status   查看遥测开关与本地事件数
 - GET  /api/telemetry/export   导出本地匿名指标（用户自愿分享）
 - DELETE /api/telemetry/clear  清空本地遥测事件
@@ -33,13 +38,24 @@ from pydantic import BaseModel, Field
 
 from .adapter import ProjectDraft, parse_project
 from .budget import select_within_budget
-from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
+from .consistency import ConsistencyGuard, ConsistencyReport, SemanticSnapshot, SourceFingerprint
 from .crosslang import HostLanguage
+from .drift_report import (
+    DriftReport,
+    DriftTestSuite,
+    DriftTimeline,
+    as_sarif_subset,
+    render_timeline_markdown,
+)
+from .effect_rules import EffectRuleSet
+from .ledger import ContractLedger
 from .multilang import language_for_suffix, parse_project as parse_multilang
 from .query import Query, QueryField, QueryOperator
 from .schema import InclusionLevel, hydrate_function, render_context
 from .storage import SemanticLayerStore
+from .symbols import classify_changes
 from .telemetry import TelemetryEvent, TelemetryStore
+from .trust import ContractSource, Obligation, ObligationState
 
 app = FastAPI(
     title="ailang kernel",
@@ -118,6 +134,66 @@ class SchemaRequest(BaseModel):
     )
     hydrate: str | None = Field(
         None, description="按函数名展开完整语义（返回 <hydrated_function>）；提供时忽略 inclusion"
+    )
+
+
+class SymbolsRequest(BaseModel):
+    before: dict[str, list[str]] | list[str] = Field(
+        ..., description="旧版符号：list[id] 或 {id: fingerprint_tokens}（后者可驱动重命名判定）"
+    )
+    after: dict[str, list[str]] | list[str] = Field(
+        ..., description="新版符号：格式同 before"
+    )
+
+
+class EffectMatchRequest(BaseModel):
+    call_name: str = Field(..., description="调用名字符串，如 requests.get")
+
+
+class DriftReportRequest(BaseModel):
+    snapshots: list[SnapshotInput] = Field(..., description="语义层快照列表")
+    observed_source_hash: str | None = Field(None, description="全局独立观测指纹")
+    per_file_observed: dict[str, str] | None = Field(None, description="逐文件当前哈希账本")
+    at_utc: str = Field("", description="可选时间戳（ISO 字符串）")
+    fail_on_any_drift: bool = Field(True, description="断言：有任何漂移即失败")
+    max_drifts: int | None = Field(None, ge=0, description="断言：漂移数上限")
+
+
+class ObligationInput(BaseModel):
+    name: str
+    state: str = Field(..., description="proved | runtime_check | assumed")
+
+
+class ContractInput(BaseModel):
+    function: str
+    obligations: list[ObligationInput] = Field(default_factory=list)
+    generated_in_separate_step: bool = True
+    cross_validated: bool = True
+    vacuous: bool = False
+
+
+class LedgerRequest(BaseModel):
+    contract: ContractInput = Field(..., description="当前契约")
+    verifier_environments: dict[str, str | None] = Field(
+        default_factory=dict,
+        description="义务名→验证环境；有值=checked，显式 null=skipped，缺失=unknown",
+    )
+    before: ContractInput | None = Field(None, description="修复前的契约，提供时做反作弊放宽检测")
+    strict: bool = Field(True, description="严格模式：仅假定义务视为 ERROR")
+
+
+def _contract_from_input(data: ContractInput) -> ContractSource:
+    """把 pydantic 输入转成 trust.ContractSource；非法 state 抛 ValueError。"""
+    obligations = tuple(
+        Obligation(name=o.name, state=ObligationState(o.state))
+        for o in data.obligations
+    )
+    return ContractSource(
+        function=data.function,
+        obligations=obligations,
+        generated_in_separate_step=data.generated_in_separate_step,
+        cross_validated=data.cross_validated,
+        vacuous=data.vacuous,
     )
 
 
@@ -307,6 +383,93 @@ def schema(req: SchemaRequest) -> dict[str, Any]:
     xml = render_context(draft, inclusion=level)
     _record("schema", started, ok=True)
     return {"mode": "context", "inclusion": level.value, "xml": xml}
+
+
+@app.post("/api/symbols")
+def symbols(req: SymbolsRequest) -> dict[str, Any]:
+    """两版符号集合分类：重命名/移动/漂移/新增/删除（零逻辑分叉）。"""
+    started = time.monotonic()
+    try:
+        changes = classify_changes(req.before, req.after)
+    except (TypeError, ValueError) as exc:
+        _record("symbols", started, ok=False, error_code="INVALID_INPUT")
+        raise HTTPException(400, f"invalid symbols input: {exc}")
+    _record("symbols", started, ok=True)
+    return {
+        "renamed": list(changes.renamed),
+        "moved": list(changes.moved),
+        "drifted": list(changes.drifted),
+        "added": list(changes.added),
+        "removed": list(changes.removed),
+    }
+
+
+@app.get("/api/effect-rules")
+def effect_rules() -> dict[str, Any]:
+    """查看外置 effect 规则文件（rules/effects.yaml），纯只读。"""
+    return EffectRuleSet.load().to_dict()
+
+
+@app.post("/api/effect-rules/match")
+def effect_rules_match(req: EffectMatchRequest) -> dict[str, Any]:
+    """调用名 → effect 类别，口径与 adapter._infer_effects 对齐。"""
+    return {"call_name": req.call_name, "effects": list(
+        EffectRuleSet.load().match(req.call_name)
+    )}
+
+
+@app.post("/api/drift-report")
+def drift_report(req: DriftReportRequest) -> dict[str, Any]:
+    """漂移报告 + 可复现断言 + 时间线 + SARIF 子集（复用一致性守护）。"""
+    started = time.monotonic()
+    snapshots = [
+        SemanticSnapshot(
+            function=s.function,
+            semantic_hash=s.semantic_hash,
+            source=SourceFingerprint(s.source_path, s.source_hash),
+            update_succeeded=s.update_succeeded,
+        )
+        for s in req.snapshots
+    ]
+    consistency = ConsistencyGuard().check(
+        snapshots,
+        observed_source_hash=req.observed_source_hash,
+        per_file_observed=req.per_file_observed,
+    )
+    report = DriftReport.from_consistency(consistency, at_utc=req.at_utc)
+    suite = DriftTestSuite(
+        fail_on_any_drift=req.fail_on_any_drift, max_drifts=req.max_drifts
+    )
+    result = suite.evaluate(report)
+    timeline_md = render_timeline_markdown(DriftTimeline().append(report))
+    _record("drift_report", started, ok=True)
+    return {
+        "report": report.to_dict(),
+        "suite": {"passed": result.passed, "reason": result.reason},
+        "timeline_markdown": timeline_md,
+        "sarif": as_sarif_subset(consistency),
+    }
+
+
+@app.post("/api/ledger")
+def ledger(req: LedgerRequest) -> dict[str, Any]:
+    """契约账本对账：三态计账 + 两级空洞 + 反作弊，组合 TrustChecker。"""
+    started = time.monotonic()
+    try:
+        contract = _contract_from_input(req.contract)
+        before = _contract_from_input(req.before) if req.before is not None else None
+    except ValueError as exc:
+        _record("ledger", started, ok=False, error_code="INVALID_CONTRACT")
+        raise HTTPException(400, f"invalid contract: {exc}")
+    ledger_api = ContractLedger(strict=req.strict)
+    result, diagnostics = ledger_api.check_all(
+        contract, req.verifier_environments, before=before
+    )
+    _record("ledger", started, ok=True)
+    return {
+        "ledger": result.to_dict(),
+        "diagnostics": [d.to_dict() for d in diagnostics],
+    }
 
 
 @app.get("/api/telemetry/status")

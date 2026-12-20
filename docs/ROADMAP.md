@@ -10,6 +10,7 @@
 - 全量测试 329 passed。核心假设「语义层让 agent 更快/更准」仅初步正向证据，未经真实长期代码库完整验证。
 - 一致性守护已从粗粒度 hash 哨兵升级为逐文件账本对账（见下方 P0 完成项）；全量测试 341 passed。（2026-12-20）
 - P0 三项全部完成，全量测试 378 passed。（2026-12-20）
+- **P1 级六项全部完成并接入内核**（契约账本/稳定 symbol ID/漂移可视化/effect 规则外置/MCP 工具层/skeleton+hydrate），新增 5 个 HTTP 端点 + `ailang-mcp` console script；全量测试 480+ passed。（2026-12-20）
 
 ## 迭代原则（三条不变）
 
@@ -42,16 +43,16 @@
 | 预算视图端点 ✅ 已完成 | [Aider repo map](https://github.com/Aider-AI/aider) 的图排名 + personalization + token 预算二分 | 调研 §5 | `src/ailang/budget.py` 实现语义字段打分（effect 权重 / 义务状态 / 查询命中，可解释 reasons）+ 预算内贪心选择（绝不突破预算）+ `POST /api/budget`（query 命中与 `/api/query` 同口径）。不抄命名启发式。2026-12-20 |
 | 语义层输出稳定 schema ✅ 已完成 | [Repomix](https://github.com/yamadashy/repomix) 的 XML + 三级 inclusion | 调研 §5 | `src/ailang/schema.py` 实现 `<ailang_context>` 固定五分区（file_summary/skeleton/effects/contracts/obligations）、三级 inclusion、按函数名 `hydrate_function` 展开；骨架默认给、实现体不内联、语义字段无损；`POST /api/schema` 接入。2026-12-20 |
 
-### P1 级（借鉴架构 / 补强差异点）
+### P1 级（借鉴架构 / 补强差异点）✅ 全部完成（2026-12-20）
 
-| 方向 | 采纳技术 | 来源 | 价值与约束 |
+| 方向 | 采纳技术 | 来源 | 价值与约束 / 落地 |
 |---|---|---|---|
-| 契约可信机制补强 | [Onus ledger](https://onus-lang.org/concepts/ledger/) 三态字段、[daiyanze/Onus](https://github.com/daiyanze/Onus) 门禁协议、[vacuity](https://github.com/KyleClouthier/vacuity) 空洞判定 | 调研 §2 | ledger 输出 `{状态,理由,位置,验证器,上次验证环境}`；`VACUOUS_CONTRACT` 两级判定 + checked/skipped/unknown 对账；修复闭环加反作弊过滤（契约是否被放宽） |
-| 跨语言稳定 symbol ID | [SCIP](https://github.com/scip-code/scip) 的 `symbol:role` 格式 | 调研 §8 | 作为语义演化历史锚点，区分「重命名/移动」与「真语义漂移」；先设计后编码，暂不引入 protobuf 绑定 |
-| 漂移可视化架构 | [Evidently](https://github.com/evidentlyai/evidently) 的 Report / Test Suite / 监控 UI 三层 | 调研 §6 | 只借架构不引库（其数值漂移算法不适用代码语义）；历史漂移累积成时间线 |
-| effect 规则外置 | [ast-grep](https://github.com/ast-grep/ast-grep) 的 YAML 规则 | 调研 §1 | 把硬编码 effect 识别 / 异常识别规则改成可读可测的规则文件；先 POC 验证子进程开销 |
-| MCP 工具层 | [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers) 双传输 | 调研 §4 | FastAPI 内核外套薄 stdio MCP 层，工具加 readOnlyHint/destructiveHint；业务逻辑零分叉 |
-| Skeleton + 按需 hydrate | [context-condenser](https://github.com/david-spies/context-condenser) / [codebones](https://github.com/creynir/codebones) | 调研 §5 | 骨架作默认上下文，新增按符号名展开的 hydrate 端点，弱模型先看骨架定位再按需展开 |
+| 契约可信机制补强 ✅ | [Onus ledger](https://onus-lang.org/concepts/ledger/) 三态字段、[daiyanze/Onus](https://github.com/daiyanze/Onus) 门禁协议、[vacuity](https://github.com/KyleClouthier/vacuity) 空洞判定 | 调研 §2 | `ledger.py` 输出 `{状态,理由,位置,验证器,上次验证环境}`（checked/skipped/unknown，缺验证环境绝不算 proved）；`VACUOUS_CONTRACT` 两级判定（total/partial）；反作弊 `CONTRACT_WEAKENED` 拦义务降级/删除。`POST /api/ledger` |
+| 跨语言稳定 symbol ID ✅ | [SCIP](https://github.com/scip-code/scip) 的 `symbol:role` 格式 | 调研 §8 | `symbols.py` 的 `ailang:<lang>:<path>:<name>:<role>` 锚点，区分重命名/移动/真漂移/增删；重命名用指纹 Jaccard 弱证据（阈值 0.6），未引入 protobuf。`POST /api/symbols` |
+| 漂移可视化架构 ✅ | [Evidently](https://github.com/evidentlyai/evidently) 的 Report / Test Suite / 监控 UI 三层 | 调研 §6 | `drift_report.py` 只借结构不引库：Report（逐文件计数/受影响函数/陈旧信号）+ TestSuite（fail_on_any_drift/max_drifts）+ 时间线 Markdown + SARIF 子集。`POST /api/drift-report` |
+| effect 规则外置 ✅ | [ast-grep](https://github.com/ast-grep/ast-grep) 的 YAML 规则 | 调研 §1 | `rules/effects.yaml` + `effect_rules.py` 纯标准库解析（无 pyyaml/无子进程），口径与 adapter 对齐，load <50ms。`GET /api/effect-rules`、`POST /api/effect-rules/match` |
+| MCP 工具层 ✅ | [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers) 双传输 | 调研 §4 | `mcp_server.py` 薄 stdio JSON-RPC 2.0，四工具（parse/query/schema/budget）只读注解，直调内核函数零分叉。`ailang-mcp` console script |
+| Skeleton + 按需 hydrate ✅ | [context-condenser](https://github.com/david-spies/context-condenser) / [codebones](https://github.com/creynir/codebones) | 调研 §5 | `schema.py`（P0 三项中先行落地）：骨架作默认上下文，按函数名 hydrate 展开。归并记录于此。`POST /api/schema` |
 
 ### P2 级（发布与社区）
 

@@ -16,7 +16,25 @@ from typing import Any
 
 from .adapter import parse_project
 from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
+from .ledger import ContractLedger
 from .query import Query, QueryField, QueryOperator
+from .trust import ContractSource, Obligation, ObligationState
+
+
+def build_ledger_demo() -> tuple[Any, list[Any]]:
+    """构造「契约账本」演示数据（纯计算，供页面展示与测试复用）。
+
+    只调用内核模块 ContractLedger，不重写对账/空洞判定逻辑。
+    """
+    contract = ContractSource(
+        function="fetch",
+        obligations=[Obligation("post", ObligationState.PROVED)],
+    )
+    ledger = ContractLedger()
+    result = ledger.reconcile(contract, {"post": "ci"})
+    vacuous = ContractSource(function="fetch_anything", vacuous=True)
+    diags = ledger.check_vacuity(vacuous)
+    return result, diags
 
 
 def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
@@ -88,6 +106,7 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 ]
                 ui.table(columns=columns, rows=rows, row_key="name").classes("w-full")
                 _render_drift_panel(root, draft)
+                _render_ledger_panel()
 
         ui.button("解析项目", on_click=do_parse).classes("mt-2")
 
@@ -127,5 +146,33 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                     ).classes("text-sm")
             else:
                 ui.label("未检测到漂移").classes("text-green-500")
+
+    def _render_ledger_panel() -> None:
+        """契约账本面板：用 ContractLedger 演示三态对账 + 空洞检测（纯展示）。"""
+        with ui.expansion("契约账本", icon="fact_check").classes("w-full"):
+            ui.markdown(
+                "用 `ContractLedger` 对示例契约做三态对账："
+                "义务 `post`（PROVED）在验证环境 `ci` 下记为 `checked`；"
+                "声明状态本身不是证据，缺验证环境则为 `unknown`。"
+            )
+            result, diags = build_ledger_demo()
+            counts = result.counts
+            ui.label(
+                f"三态计数：checked={counts['checked']} · "
+                f"skipped={counts['skipped']} · unknown={counts['unknown']}"
+            ).classes("font-bold")
+            for entry in result.entries:
+                ui.code(
+                    f"[{entry.state.value}] {entry.location.function}."
+                    f"{entry.reason} (verifier={entry.verifier}, "
+                    f"env={entry.last_verified_env})"
+                )
+
+            ui.label("空洞契约检测（check_vacuity）").classes("font-bold mt-2")
+            if diags:
+                for diag in diags:
+                    ui.code(f"[{diag.code.value}] {diag.message}")
+            else:
+                ui.label("未检测到空洞契约").classes("text-green-500")
 
     ui.run_with(app, mount_path=mount_path, storage_secret="ailang-local-ui")

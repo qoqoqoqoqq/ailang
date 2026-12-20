@@ -102,6 +102,8 @@ def test_lsp_stdio_hover_end_to_end():
         value = hover["result"]["contents"]["value"]
         assert "helper" in value and "参数" in value
         assert "语义未验证" in value  # 反自欺标注
+        assert "symbol ID" in value  # 稳定 symbol ID 锚点
+        assert "ailang:python:app.py:helper:function" in value
     finally:
         proc.terminate()
         proc.wait(timeout=10)

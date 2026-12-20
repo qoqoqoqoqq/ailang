@@ -14,6 +14,7 @@ from typing import Any
 from lsprotocol import types as lsp
 
 from .adapter import ProjectDraft, parse_project
+from .symbols import from_draft
 
 
 def _compatible_language_server() -> Any:
@@ -64,6 +65,9 @@ def build_server(root: str | None = None) -> Any:
             return None
         f = matches[0]
         parts = [f"`{f.name}` — ailang 语义骨架"]
+        # 稳定 symbol ID：跨语言可比较的历史锚点（零逻辑分叉，直接调内核）。
+        sid = from_draft(f, language="python")
+        parts.append(f"symbol ID: `{sid}`")
         if f.params:
             parts.append(f"参数: `{', '.join(f.params)}`")
         if f.dependencies:

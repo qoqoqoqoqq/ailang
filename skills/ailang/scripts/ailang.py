@@ -36,6 +36,31 @@ def _post(path: str, payload: dict) -> dict:
         ) from exc
 
 
+def _get(path: str) -> dict:
+    try:
+        with urllib.request.urlopen(KERNEL_URL + path, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"kernel HTTP {exc.code}: {body}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            f"cannot reach ailang kernel at {KERNEL_URL}: {exc}; "
+            "start it with `ailang-server`"
+        ) from exc
+
+
+def _load_json_arg(value: str):
+    """命令行 JSON 参数：以 @ 开头读文件，否则当作内联 JSON 字符串。"""
+    try:
+        if value.startswith("@"):
+            with open(value[1:], encoding="utf-8") as fh:
+                return json.load(fh)
+        return json.loads(value)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"invalid JSON argument {value!r}: {exc}") from exc
+
+
 def _health() -> dict:
     try:
         with urllib.request.urlopen(KERNEL_URL + "/health", timeout=5) as resp:
@@ -69,6 +94,49 @@ def cmd_check_drift(args: argparse.Namespace) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
+def cmd_symbols(args: argparse.Namespace) -> None:
+    before = _load_json_arg(args.before)
+    after = _load_json_arg(args.after)
+    data = _post("/api/symbols", {"before": before, "after": after})
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def cmd_effect_rules(args: argparse.Namespace) -> None:
+    if args.match:
+        data = _post("/api/effect-rules/match", {"call_name": args.match})
+    else:
+        data = _get("/api/effect-rules")
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def cmd_drift_report(args: argparse.Namespace) -> None:
+    payload: dict = {"snapshots": _load_json_arg(args.snapshots)}
+    if args.observed_source_hash is not None:
+        payload["observed_source_hash"] = args.observed_source_hash
+    if args.per_file_observed is not None:
+        payload["per_file_observed"] = _load_json_arg(args.per_file_observed)
+    if args.at_utc is not None:
+        payload["at_utc"] = args.at_utc
+    payload["fail_on_any_drift"] = args.fail_on_any_drift
+    if args.max_drifts is not None:
+        payload["max_drifts"] = args.max_drifts
+    data = _post("/api/drift-report", payload)
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def cmd_ledger(args: argparse.Namespace) -> None:
+    payload: dict = {
+        "contract": _load_json_arg(args.contract),
+        "strict": args.strict,
+    }
+    if args.verifier_environments is not None:
+        payload["verifier_environments"] = _load_json_arg(args.verifier_environments)
+    if args.before is not None:
+        payload["before"] = _load_json_arg(args.before)
+    data = _post("/api/ledger", payload)
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     print(json.dumps(_health(), ensure_ascii=False, indent=2))
 
@@ -93,6 +161,62 @@ def build_parser() -> argparse.ArgumentParser:
     sd.add_argument("--snapshot", required=True, help="快照 JSON 文件")
     sd.add_argument("--root", default=None)
     sd.set_defaults(func=cmd_check_drift)
+
+    sy = sub.add_parser("symbols", help="对比两版符号（重命名/移动/漂移/增删）")
+    sy.add_argument(
+        "--before",
+        required=True,
+        help="旧版符号 JSON（@file 或内联；list[id] 或 {id: fingerprint_tokens}）",
+    )
+    sy.add_argument("--after", required=True, help="新版符号 JSON，格式同 before")
+    sy.set_defaults(func=cmd_symbols)
+
+    se = sub.add_parser("effect-rules", help="查看外置 effect 规则，或匹配调用名")
+    se.add_argument(
+        "--match",
+        default=None,
+        metavar="CALL_NAME",
+        help="给定调用名按规则匹配 effect；省略则列出全部规则",
+    )
+    se.set_defaults(func=cmd_effect_rules)
+
+    sr = sub.add_parser("drift-report", help="漂移报告 + 断言 + 时间线 + SARIF")
+    sr.add_argument(
+        "--snapshots", required=True, help="快照 JSON（@file 或内联 list）"
+    )
+    sr.add_argument("--observed-source-hash", default=None, help="全局独立观测指纹")
+    sr.add_argument(
+        "--per-file-observed", default=None, help="逐文件当前哈希 JSON（@file 或内联）"
+    )
+    sr.add_argument("--at-utc", default=None, help="可选时间戳（ISO 字符串）")
+    sr.add_argument(
+        "--no-fail-on-any-drift",
+        dest="fail_on_any_drift",
+        action="store_false",
+        default=True,
+        help="关闭『有任何漂移即失败』断言",
+    )
+    sr.add_argument("--max-drifts", type=int, default=None, help="漂移数上限断言")
+    sr.set_defaults(func=cmd_drift_report)
+
+    sl = sub.add_parser("ledger", help="契约可信对账（三态/空洞/反作弊）")
+    sl.add_argument("--contract", required=True, help="当前契约 JSON（@file 或内联）")
+    sl.add_argument(
+        "--verifier-environments",
+        default=None,
+        help="义务名→验证环境 JSON（null=skipped，缺省=unknown）",
+    )
+    sl.add_argument(
+        "--before", default=None, help="修复前契约 JSON（提供时做反作弊放宽检测）"
+    )
+    sl.add_argument(
+        "--no-strict",
+        dest="strict",
+        action="store_false",
+        default=True,
+        help="关闭严格模式（仅假定义务视为 ERROR）",
+    )
+    sl.set_defaults(func=cmd_ledger)
 
     ss = sub.add_parser("status", help="检查内核健康")
     ss.set_defaults(func=cmd_status)

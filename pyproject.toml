@@ -67,6 +67,7 @@ all = [
 ailang-server = "ailang.server:main"
 ailang-lsp = "ailang.lsp:main"
 ailang-init = "ailang.storage:main"
+ailang-mcp = "ailang.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
