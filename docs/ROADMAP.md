@@ -9,6 +9,7 @@
 - 三入口共用内核已定架构：本地 Web 应用 / Agent Skill 包 / 编辑器接口。
 - 全量测试 329 passed。核心假设「语义层让 agent 更快/更准」仅初步正向证据，未经真实长期代码库完整验证。
 - 一致性守护已从粗粒度 hash 哨兵升级为逐文件账本对账（见下方 P0 完成项）；全量测试 341 passed。（2026-12-20）
+- P0 三项全部完成，全量测试 378 passed。（2026-12-20）
 
 ## 迭代原则（三条不变）
 
@@ -38,8 +39,8 @@
 | 方向 | 采纳技术 | 来源 | 价值与约束 |
 |---|---|---|---|
 | 一致性守护升级 ✅ 已完成 | [CodeGraph](https://github.com/colbymchenry/codegraph) 的 watcher + hash 对账 + 陈旧提示；[ast-grep](https://github.com/ast-grep/ast-grep) 的结构化定位 | 调研 §1/§8 | 已把 `observed_source_hash` 粗粒度哨兵升级为「逐文件 `per_file_observed` 账本对账 + 受影响函数定位 + 陈旧信号」。`check()` 新增可选 `per_file_observed`，旧调用完全兼容；诊断带 machine-readable `metadata`（path/observed_hash/recorded_hash/affected_functions/stale_signal）。`/api/check-drift` 与 Web UI 已接入。区分无关文件正常演化不误报。2026-12-20 |
-| 预算视图端点 | [Aider repo map](https://github.com/Aider-AI/aider) 的图排名 + personalization + token 预算二分 | 调研 §5 | 直击 token +46% 痛点（3530 vs 2424）；**排名权重必须换成语义字段**（effect 类型、义务状态、查询命中），不抄命名启发式 |
-| 语义层输出稳定 schema | [Repomix](https://github.com/yamadashy/repomix) 的 XML + 三级 inclusion | 调研 §5 | 定义 `<ailang_context>` 分区（file_summary/skeleton/contracts/effects/obligations），骨架默认给、实现按需 hydrate；**语义层绝不交给有损压缩** |
+| 预算视图端点 ✅ 已完成 | [Aider repo map](https://github.com/Aider-AI/aider) 的图排名 + personalization + token 预算二分 | 调研 §5 | `src/ailang/budget.py` 实现语义字段打分（effect 权重 / 义务状态 / 查询命中，可解释 reasons）+ 预算内贪心选择（绝不突破预算）+ `POST /api/budget`（query 命中与 `/api/query` 同口径）。不抄命名启发式。2026-12-20 |
+| 语义层输出稳定 schema ✅ 已完成 | [Repomix](https://github.com/yamadashy/repomix) 的 XML + 三级 inclusion | 调研 §5 | `src/ailang/schema.py` 实现 `<ailang_context>` 固定五分区（file_summary/skeleton/effects/contracts/obligations）、三级 inclusion、按函数名 `hydrate_function` 展开；骨架默认给、实现体不内联、语义字段无损；`POST /api/schema` 接入。2026-12-20 |
 
 ### P1 级（借鉴架构 / 补强差异点）
 

@@ -192,6 +192,68 @@ def test_check_drift_per_file_ledger_locates_affected_functions():
     assert diag["metadata"]["stale_signal"] == "update_reported_success_but_drifted"
 
 
+def test_budget_endpoint_selects_within_budget(sample_project):
+    """预算端点：复用已 parse 的草案，选中项绝不突破预算。"""
+    client.post("/api/parse", json={"root": sample_project})
+    r = client.post("/api/budget", json={"root": sample_project, "budget": 0})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["estimated_tokens"] <= 0
+    assert body["selected"] == []
+
+    r = client.post("/api/budget", json={"root": sample_project, "budget": 1000})
+    body = r.json()
+    assert body["estimated_tokens"] <= 1000
+    assert {s["name"] for s in body["selected"]} == {"helper", "main"}
+
+
+def test_budget_endpoint_query_hit_changes_ranking(sample_project):
+    """查询命中作为 personalization 语义字段加分，改变排名顺序。"""
+    client.post("/api/parse", json={"root": sample_project})
+    base = client.post("/api/budget", json={"root": sample_project, "budget": 1000}).json()
+    hit = client.post("/api/budget", json={
+        "root": sample_project, "budget": 1000,
+        "query": {"field": "function_name", "op": "equals", "value": "helper"},
+    }).json()
+    # 命中 helper 后它应排在更前（或至少不变后）。
+    names_base = [s["name"] for s in base["selected"]]
+    names_hit = [s["name"] for s in hit["selected"]]
+    assert names_hit.index("helper") <= names_base.index("helper")
+
+
+def test_schema_endpoint_renders_context(sample_project):
+    """schema 端点：三级 inclusion 输出稳定 XML，minimal 不含 effects 分区。"""
+    client.post("/api/parse", json={"root": sample_project})
+    r = client.post("/api/schema", json={"root": sample_project, "inclusion": "minimal"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["inclusion"] == "minimal"
+    assert "<ailang_context" in body["xml"]
+    assert "<skeleton>" in body["xml"]
+    assert "<effects>" not in body["xml"]
+    # 确定性：同参数两次渲染一致
+    r2 = client.post("/api/schema", json={"root": sample_project, "inclusion": "minimal"})
+    assert r2.json()["xml"] == body["xml"]
+
+
+def test_schema_endpoint_hydrate_by_name(sample_project):
+    """按函数名 hydrate：返回 <hydrated_function>，未知名字报 404。"""
+    client.post("/api/parse", json={"root": sample_project})
+    r = client.post("/api/schema", json={"root": sample_project, "hydrate": "helper"})
+    assert r.status_code == 200
+    assert "<hydrated_function" in r.json()["xml"]
+    assert 'name="helper"' in r.json()["xml"]
+
+    bad = client.post("/api/schema", json={"root": sample_project, "hydrate": "nope"})
+    assert bad.status_code == 404
+
+
+def test_schema_endpoint_rejects_invalid_inclusion(sample_project):
+    client.post("/api/parse", json={"root": sample_project})
+    r = client.post("/api/schema", json={"root": sample_project, "inclusion": "bogus"})
+    assert r.status_code == 400
+
+
 def test_openapi_contract_available():
     r = client.get("/openapi.json")
     assert r.status_code == 200

@@ -8,6 +8,8 @@
 - POST /api/parse              解析 Python 项目 → 语义层草案
 - POST /api/query              在草案上做结构化查询
 - POST /api/check-drift        独立校验语义层是否漂移
+- POST /api/budget             语义字段排名 + token 预算选择
+- POST /api/schema             稳定 XML 语义上下文（三级 inclusion + 按需 hydrate）
 - GET  /api/telemetry/status   查看遥测开关与本地事件数
 - GET  /api/telemetry/export   导出本地匿名指标（用户自愿分享）
 - DELETE /api/telemetry/clear  清空本地遥测事件
@@ -30,10 +32,12 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .adapter import ProjectDraft, parse_project
+from .budget import select_within_budget
 from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
 from .crosslang import HostLanguage
 from .multilang import language_for_suffix, parse_project as parse_multilang
 from .query import Query, QueryField, QueryOperator
+from .schema import InclusionLevel, hydrate_function, render_context
 from .storage import SemanticLayerStore
 from .telemetry import TelemetryEvent, TelemetryStore
 
@@ -95,6 +99,25 @@ class DriftRequest(BaseModel):
     snapshots: list[SnapshotInput] = Field(..., description="语义层快照列表")
     per_file_observed: dict[str, str] | None = Field(
         None, description="逐文件当前哈希账本（路径→独立重算哈希）；提供时按文件精确对账并定位受影响函数"
+    )
+
+
+class BudgetRequest(BaseModel):
+    root: str | None = Field(None, description="已 parse 的项目 root；省略则用最近一次")
+    budget: int = Field(..., ge=0, description="token 预算（选中项估算总量绝不突破）")
+    query: dict[str, str] | None = Field(
+        None, description="可选查询命中 {field, op, value}，作为 personalization 加分（与 /api/query 同口径）"
+    )
+
+
+class SchemaRequest(BaseModel):
+    root: str | None = Field(None, description="已 parse 的项目 root；省略则用最近一次")
+    inclusion: str = Field(
+        InclusionLevel.STANDARD.value,
+        description="minimal | standard | full；默认 standard",
+    )
+    hydrate: str | None = Field(
+        None, description="按函数名展开完整语义（返回 <hydrated_function>）；提供时忽略 inclusion"
     )
 
 
@@ -229,6 +252,61 @@ def check_drift(req: DriftRequest) -> dict[str, Any]:
         "drift_count": len(report.drifts),
         "diagnostics": [d.to_dict() for d in report.drifts],
     }
+
+
+@app.post("/api/budget")
+def budget(req: BudgetRequest) -> dict[str, Any]:
+    """语义字段排名 + token 预算选择（零逻辑分叉，复用内核草案）。"""
+    started = time.monotonic()
+    draft = _resolve_draft(req.root)
+    hits: Query | None = None
+    if req.query:
+        try:
+            hits = Query(QueryField(req.query["field"]), QueryOperator(req.query["op"]),
+                         req.query["value"])
+        except (KeyError, ValueError) as exc:
+            _record("budget", started, ok=False, error_code="INVALID_QUERY")
+            raise HTTPException(400, f"invalid query: {exc}")
+    selection = select_within_budget(draft.functions, req.budget, query_hits=hits)
+    _record("budget", started, ok=True)
+    return {
+        "budget": req.budget,
+        "estimated_tokens": selection.estimated_tokens,
+        "total_score": selection.total_score,
+        "selected": [
+            {
+                "name": item.name,
+                "score": item.score,
+                "reasons": list(item.reasons),
+                "token_cost": item.token_cost,
+                "text": item.text,
+            }
+            for item in selection.selected
+        ],
+    }
+
+
+@app.post("/api/schema")
+def schema(req: SchemaRequest) -> dict[str, Any]:
+    """稳定 XML 语义上下文：三级 inclusion 或按函数名按需 hydrate。"""
+    started = time.monotonic()
+    draft = _resolve_draft(req.root)
+    if req.hydrate is not None:
+        try:
+            xml = hydrate_function(draft.functions, req.hydrate)
+        except KeyError as exc:
+            _record("schema", started, ok=False, error_code="UNKNOWN_FUNCTION")
+            raise HTTPException(404, str(exc))
+        _record("schema", started, ok=True)
+        return {"mode": "hydrate", "function": req.hydrate, "xml": xml}
+    try:
+        level = InclusionLevel(req.inclusion)
+    except ValueError as exc:
+        _record("schema", started, ok=False, error_code="INVALID_INCLUSION")
+        raise HTTPException(400, f"invalid inclusion: {req.inclusion!r}")
+    xml = render_context(draft, inclusion=level)
+    _record("schema", started, ok=True)
+    return {"mode": "context", "inclusion": level.value, "xml": xml}
 
 
 @app.get("/api/telemetry/status")
