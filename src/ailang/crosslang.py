@@ -15,6 +15,7 @@ class HostLanguage(str, Enum):
     TYPESCRIPT = "typescript"
     RUST = "rust"
     GO = "go"
+    C = "c"
 
 
 class TargetPlatform(str, Enum):
@@ -62,6 +63,8 @@ class SemanticIR:
             return f"fn {fn.name}({params}) {{}}"
         if language == HostLanguage.GO:
             return f"func {fn.name}({params}) {{}}"
+        if language == HostLanguage.C:
+            return f"void {fn.name}({params}) {{}}"
         raise ValueError(f"unsupported language: {language}")
 
     def supports(self, platform: TargetPlatform) -> bool:

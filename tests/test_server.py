@@ -65,6 +65,7 @@ def test_parse_rejects_non_directory():
         ("typescript", "app.ts", "function add(a: number, b: number) { return a + b; }", "add"),
         ("rust", "lib.rs", "fn add(a: i32, b: i32) -> i32 { a + b }", "add"),
         ("go", "main.go", "package main\nfunc add(a int, b int) int { return a + b }", "add"),
+        ("c", "app.c", "int add(int a, int b) { return a + b; }", "add"),
     ],
 )
 def test_parse_multilang_explicit(tmp_path, language, filename, source, expected):

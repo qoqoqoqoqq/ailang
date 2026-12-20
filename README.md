@@ -12,7 +12,7 @@
 
 ## 核心差异
 
-- **可挂现有代码库**：从任意函数渐进外挂语义，不修改宿主源码——这是相对 Onus 的关键优势。提供真实 Python AST adapter（`adapter.py`）与 TS/Rust/Go 的 tree-sitter adapter（`multilang.py`）。
+- **可挂现有代码库**：从任意函数渐进外挂语义，不修改宿主源码——这是相对 Onus 的关键优势。提供真实 Python AST adapter（`adapter.py`）与 TS/Rust/Go/C 的 tree-sitter adapter（`multilang.py`）。
 - **给 AI 读**：函数/API 级结构化语义（契约、依赖、副作用、设计决策）。
 - **给 AI 写**：语法规整、错误机器可读，AI 能自动修复。
 - **契约可信**：义务三态（已证明 / 运行时检查 / 仅假定）、严格/宽松双模式、空洞契约报警。
@@ -28,7 +28,7 @@
 | **Agent Skill 包** | 实验版 | 标准 `SKILL.md` + 脚本，供 Claude Code / DSH / Cursor 等 agent 加载调用 |
 | **编辑器接口** | 实验版 | HTTP API + OpenAPI 契约 + LSP 协议草稿；具体插件（VS Code/JetBrains）留给社区 |
 
-宿主语言支持：Python（标准库 `ast`）、TypeScript/TSX、Rust、Go（tree-sitter，可选依赖 `pip install -e '.[multilang]'`）。`/api/parse` 默认按扩展名自动探测主语言，也可显式传 `language`（`python`/`typescript`/`rust`/`go`）。语义契约的 LLM 补全留了 `ContractEnricher` 扩展点，尚未实现。
+宿主语言支持：Python（标准库 `ast`）、TypeScript/TSX、Rust、Go、C（tree-sitter，可选依赖 `pip install -e '.[multilang]'`）。`/api/parse` 默认按扩展名自动探测主语言，也可显式传 `language`（`python`/`typescript`/`rust`/`go`/`c`）。语义契约的 LLM 补全留了 `ContractEnricher` 扩展点，尚未实现。
 
 ## 安装
 

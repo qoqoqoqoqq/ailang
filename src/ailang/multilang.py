@@ -37,6 +37,8 @@ _SUFFIXES: dict[str, HostLanguage] = {
     ".tsx": HostLanguage.TYPESCRIPT,
     ".rs": HostLanguage.RUST,
     ".go": HostLanguage.GO,
+    ".c": HostLanguage.C,
+    ".h": HostLanguage.C,
 }
 
 
@@ -57,6 +59,9 @@ def _ts_language(host: HostLanguage) -> Any:
             return ts.Language(grammar.language())
         if host == HostLanguage.GO:
             import tree_sitter_go as grammar
+            return ts.Language(grammar.language())
+        if host == HostLanguage.C:
+            import tree_sitter_c as grammar
             return ts.Language(grammar.language())
     except ImportError as exc:  # pragma: no cover - 依赖缺失路径在测试环境不触发
         raise RuntimeError(
@@ -129,6 +134,44 @@ def _params_of(node: Any, source: bytes, host: HostLanguage) -> tuple[str, ...]:
     return tuple(out)
 
 
+def _params_of_c(node: Any, source: bytes) -> tuple[str, ...]:
+    """C 的参数在 function_declarator.parameters 里，declarator 可能嵌套 pointer_declarator。"""
+    declarator = _field(node, "declarator")
+    if declarator is None:
+        return ()
+    params_node = _field(declarator, "parameters")
+    if params_node is None:
+        return ()
+    out: list[str] = []
+    for sub in params_node.named_children:
+        if sub.type != "parameter_declaration":
+            continue
+        decl = _field(sub, "declarator")
+        # pointer_declarator / array_declarator 内层还是 identifier
+        while decl is not None and decl.type in ("pointer_declarator", "array_declarator"):
+            decl = _field(decl, "declarator")
+        if decl is not None:
+            out.append(_text(decl).strip())
+        elif sub.named_children:
+            # 形如 void 或具名 struct 参数，退化取最后一个 identifier
+            ids = [n for n in _walk(sub) if n.type == "identifier"]
+            if ids:
+                out.append(_text(ids[-1]).strip())
+    if out and out[0] == "void":  # f(void) 表示无参数
+        return ()
+    return tuple(out)
+
+
+def _fn_name_c(node: Any) -> str:
+    declarator = _field(node, "declarator")
+    while declarator is not None and declarator.type != "function_declarator":
+        declarator = _field(declarator, "declarator")
+    if declarator is None:
+        return ""
+    inner = _field(declarator, "declarator")
+    return _text(inner).strip() if inner is not None else ""
+
+
 def _docstring(lines: list[str], line0: int, host: HostLanguage) -> str:
     """取函数声明上方的行注释作为 docstring（保守：紧邻上一行）。"""
     if line0 <= 0:
@@ -138,6 +181,7 @@ def _docstring(lines: list[str], line0: int, host: HostLanguage) -> str:
         HostLanguage.TYPESCRIPT: ("/**", "//"),
         HostLanguage.RUST: ("///", "//"),
         HostLanguage.GO: ("//",),
+        HostLanguage.C: ("///", "/**", "//"),
     }[host]
     for marker in markers:
         if prev.startswith(marker):
@@ -154,6 +198,7 @@ def _fn_nodes(root: Any, host: HostLanguage) -> list[Any]:
         HostLanguage.TYPESCRIPT: ("function_declaration",),
         HostLanguage.RUST: ("function_item",),
         HostLanguage.GO: ("function_declaration",),
+        HostLanguage.C: ("function_definition",),
     }[host]
     nodes = [n for n in _walk(root) if n.type in wanted]
     if host == HostLanguage.TYPESCRIPT:
@@ -171,6 +216,8 @@ def _fn_nodes(root: Any, host: HostLanguage) -> list[Any]:
 
 
 def _fn_name(node: Any, host: HostLanguage) -> str:
+    if host == HostLanguage.C:
+        return _fn_name_c(node)
     if node.type == "arrow_function":
         parent = node.parent
         name = _field(parent, "name") if parent is not None else None
@@ -192,12 +239,16 @@ def parse_source(source: str, host: HostLanguage, origin: str = "") -> list[Func
         if not name:
             continue
         body = _field(node, "body")
+        if host == HostLanguage.C:
+            params = _params_of_c(node, source.encode("utf-8"))
+        else:
+            params = _params_of(node, source.encode("utf-8"), host)
         deps = _dependencies(body, source.encode("utf-8")) if body is not None else ()
         effects = _infer_effects(body, source.encode("utf-8")) if body is not None else ()
         drafts.append(
             FunctionDraft(
                 name=name,
-                params=_params_of(node, source.encode("utf-8"), host),
+                params=params,
                 dependencies=deps,
                 effects=effects,
                 docstring=_docstring(lines, node.start_point.row, host),
@@ -218,6 +269,7 @@ def parse_project(root: str | Path, host: HostLanguage, *, max_files: int = 500)
         HostLanguage.TYPESCRIPT: (".ts", ".tsx"),
         HostLanguage.RUST: (".rs",),
         HostLanguage.GO: (".go",),
+        HostLanguage.C: (".c", ".h"),
     }[host]
     skip_dirs = {".venv", "venv", "__pycache__", ".git", "node_modules", "target", "dist", "build"}
     files = sorted(
