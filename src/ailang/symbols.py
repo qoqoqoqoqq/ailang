@@ -1,22 +1,30 @@
-"""跨语言稳定 symbol ID：语义演化的历史锚点（ROADMAP P1-2）。
+"""Cross-language stable symbol IDs: historical anchors for semantic
+evolution (ROADMAP P1-2).
 
-先设计后编码。借鉴 SCIP 的 ``symbol:role`` 格式思路，但不引入 protobuf 绑定，
-只用 stdlib 与现有类型，保持外挂轻量定位。
+Design-first, then code. Borrow the ``symbol:role`` format idea from SCIP,
+but without protobuf bindings — stdlib and existing types only, keeping the
+add-on lightweight.
 
-ID 格式：``ailang:<lang>:<path>:<name>:<role>``
-    - ``lang`` 为宿主语言（python/typescript/rust/go/c），不同语言的同名符号 ID 不同，
-      因此跨语言可比较：相同 ID 表示同一符号，不同 ID 表示不同符号。
-    - ``path`` 为源码来源定位（FunctionDraft/IRFunction 的 ``origin``）。
-    - ``role`` ∈ {function, method, class, module}，用冒号分隔的末段承载。
+ID format: ``ailang:<lang>:<path>:<name>:<role>``
+    - ``lang`` is the host language (python/typescript/rust/go/c); the same
+      symbol in different languages gets different IDs, making IDs
+      cross-language comparable: same ID means the same symbol, different ID
+      means a different symbol.
+    - ``path`` locates the source origin (``origin`` of FunctionDraft/IRFunction).
+    - ``role`` ∈ {function, method, class, module}, carried by the colon-separated
+      last segment.
 
-用途：把符号身份与语义指纹分开——ID 是稳定锚点，指纹是可变字段。
-两版符号集合对账时，据此区分
-    - 重命名（同 path+role、name 变、指纹相近）
-    - 移动（name 同、path 变）
-    - 真语义漂移（ID 不变、语义字段变）
-并用弱证据（params+effects 指纹的 Jaccard 相似度）给重命名判定设阈值，
-避免把无关符号误判为「改名了」。这些分类是语义演化历史的锚点，
-服务于诊断时间线与「区分重命名/移动与真漂移」，不是行为正确性的证明。
+Purpose: separate symbol identity from semantic fingerprints — the ID is the
+stable anchor, the fingerprint is a mutable field. When reconciling two
+versions of a symbol set, this distinguishes:
+    - rename (same path+role, name changed, similar fingerprint)
+    - move (same name, path changed)
+    - true semantic drift (same ID, semantic fields changed)
+and uses weak evidence (fingerprint Jaccard similarity of params+effects) to
+threshold the rename decision, avoiding misclassifying unrelated symbols as
+"renamed". These categories anchor the semantic-evolution history, serving
+the diagnostic timeline and "distinguish rename/move from true drift"; they
+are not a proof of behavioral correctness.
 """
 
 from __future__ import annotations
@@ -27,20 +35,22 @@ from typing import Any
 
 from .crosslang import HostLanguage
 
-#: role 枚举，ID 末段取值。
+#: Role enumeration; values for the ID's last segment.
 ROLES = frozenset({"function", "method", "class", "module"})
 
-#: 重命名判定的指纹 Jaccard 相似度阈值（含等号）。0.6 ∈ [0,1]。
+#: Fingerprint Jaccard similarity threshold for the rename decision
+#: (inclusive). 0.6 ∈ [0,1].
 SIMILARITY_THRESHOLD = 0.6
 
 
 def _lang_value(language: Any) -> str:
-    """HostLanguage（str Enum）与纯字符串统一成字符串值。"""
+    """Normalize a HostLanguage (str Enum) or plain string to its string value."""
     return getattr(language, "value", language)
 
 
 def _normalize_path(path: str) -> str:
-    """路径规范化：反斜杠转斜杠、去前导 ``./``，保证同符号 ID 稳定。"""
+    """Normalize a path: backslashes to slashes, strip leading ``./``, keeping
+    the same symbol's ID stable."""
     normalized = str(path).replace("\\", "/")
     while normalized.startswith("./"):
         normalized = normalized[2:]
@@ -54,11 +64,11 @@ def symbol_id(
     path: str,
     role: str = "function",
 ) -> str:
-    """构造确定性、跨语言可比较的 symbol ID。
+    """Build a deterministic, cross-language comparable symbol ID.
 
-    ``role`` 必须是 :data:`ROLES` 之一，否则 ``ValueError``。
-    路径做规范化（``\\`` → ``/``、去前导 ``./``），同名同路径同语言同角色
-    必定得到相同字符串。
+    ``role`` must be one of :data:`ROLES`, otherwise ``ValueError``.
+    The path is normalized (``\\`` → ``/``, strip leading ``./``); the same
+    name, path, language and role always yield the same string.
     """
     if role not in ROLES:
         raise ValueError(f"unsupported role: {role!r}; expected one of {sorted(ROLES)}")
@@ -72,9 +82,10 @@ def from_draft(
     language: Any,
     role: str = "function",
 ) -> str:
-    """从 FunctionDraft / FunctionRecord / IRFunction 构造 ID，用 ``origin`` 作 path。
+    """Build an ID from FunctionDraft / FunctionRecord / IRFunction, using
+    ``origin`` as the path.
 
-    FunctionRecord 没有 ``origin`` 字段，此时 path 为空字符串。
+    FunctionRecord has no ``origin`` field; the path is then an empty string.
     """
     name = getattr(fn, "name", None)
     if name is None:
@@ -85,10 +96,11 @@ def from_draft(
 
 @dataclass(frozen=True)
 class ChangeSet:
-    """两版符号集合的变化分类；所有字段为确定性排序的 tuple。
+    """Change classification between two symbol-set versions; every field is a
+    deterministically sorted tuple.
 
-    - ``renamed``/``moved`` 元素为 ``"<old_id>-><new_id>"``
-    - ``drifted``/``added``/``removed`` 元素为 symbol ID 字符串
+    - ``renamed``/``moved`` elements are ``"<old_id>-><new_id>"``
+    - ``drifted``/``added``/``removed`` elements are symbol ID strings
     """
 
     renamed: tuple[str, ...] = ()
@@ -99,7 +111,7 @@ class ChangeSet:
 
 
 def _as_fingerprint(value: Any) -> frozenset[str]:
-    """把指纹值归一化为集合，便于 Jaccard 计算。"""
+    """Normalize a fingerprint value into a set for Jaccard computation."""
     if isinstance(value, str):
         return frozenset({value})
     if isinstance(value, Iterable):
@@ -115,7 +127,8 @@ def _jaccard(a: frozenset[str], b: frozenset[str]) -> float:
 
 
 def _parse(sid: str) -> tuple[str, str, str, str] | None:
-    """拆 ID 为 ``(lang, path, name, role)``；格式非法返回 None。"""
+    """Split an ID into ``(lang, path, name, role)``; return None for a
+    malformed format."""
     parts = sid.split(":", 4)
     if len(parts) != 5 or parts[0] != "ailang":
         return None
@@ -125,7 +138,7 @@ def _parse(sid: str) -> tuple[str, str, str, str] | None:
 def _fingerprints(
     symbols: Sequence[str] | Mapping[str, Any],
 ) -> dict[str, frozenset[str]]:
-    """统一取出 ``id -> frozenset`` 指纹映射。"""
+    """Extract a uniform ``id -> frozenset`` fingerprint mapping."""
     if isinstance(symbols, Mapping):
         return {sid: _as_fingerprint(fp) for sid, fp in symbols.items()}
     return {sid: frozenset() for sid in symbols}
@@ -135,16 +148,19 @@ def classify_changes(
     before: Sequence[str] | Mapping[str, Any],
     after: Sequence[str] | Mapping[str, Any],
 ) -> ChangeSet:
-    """对比两版符号集合，识别 renamed/moved/drifted/added/removed。
+    """Compare two symbol-set versions and identify
+    renamed/moved/drifted/added/removed.
 
-    ``before``/``after`` 可为 ``list[str]``（无指纹证据）或
-    ``dict[id, fingerprint]``（指纹可驱动 renamed/drifted 判定）。
+    ``before``/``after`` may be a ``list[str]`` (no fingerprint evidence) or
+    a ``dict[id, fingerprint]`` (fingerprints can drive renamed/drifted
+    decisions).
 
-    判定顺序：
-    1. ID 相同但指纹不同 → drifted；
-    2. 同 path+role 且 name 不同、Jaccard >= 阈值 → renamed（弱证据）；
-    3. 同 name（且同 lang+role）但 path 不同 → moved；
-    4. 未被配对且只在 after → added；只在 before → removed。
+    Decision order:
+    1. Same ID but different fingerprint → drifted;
+    2. Same path+role, different name, Jaccard >= threshold → renamed (weak
+       evidence);
+    3. Same name (and same lang+role) but different path → moved;
+    4. Unpaired and only in after → added; only in before → removed.
     """
     has_old_fp = isinstance(before, Mapping)
     has_new_fp = isinstance(after, Mapping)
@@ -160,7 +176,8 @@ def classify_changes(
         if has_old and has_new and old_fp[sid] != new_fp[sid]:
             drifted.append(sid)
 
-    # 候选配对：优先级 renamed > moved；遍历与选择均排序保证确定性。
+    # Candidate pairing: renamed > moved in priority; both iteration and
+    # selection are sorted for determinism.
     old_only = sorted(old_ids - new_ids)
     new_only = sorted(new_ids - old_ids)
     parsed_old = {sid: _parse(sid) for sid in old_only}
@@ -185,7 +202,8 @@ def classify_changes(
                 continue
             n_lang, n_path, n_name, n_role = np_
             if rename:
-                # 重命名依赖指纹弱证据：两版都必须提供指纹映射，否则不构成证据。
+                # Renaming relies on weak fingerprint evidence: both versions
+                # must provide fingerprint mappings, otherwise there is no evidence.
                 if (
                     has_old_fp
                     and has_new_fp
@@ -202,7 +220,7 @@ def classify_changes(
                     candidates.append((1.0, nid))
         if not candidates:
             return None
-        # 分数高者优先，同分按 ID 字典序，保证确定性。
+        # Highest score first; ties broken by ID lexicographic order for determinism.
         candidates.sort(key=lambda pair: (-pair[0], pair[1]))
         return candidates[0][1]
 

@@ -1,19 +1,20 @@
-"""ailang 的薄 stdio MCP 工具层（ROADMAP P1-5）。
+"""The thin stdio MCP tool layer for ailang (ROADMAP P1-5).
 
-FastAPI 内核 :mod:`ailang.server` 之外的第二个协议适配器：用 stdlib 实现
-最小 JSON-RPC 2.0 over stdio（每行一个 JSON 请求/响应，换行分隔），不引入
-任何新 MCP SDK 依赖。
+A second protocol adapter besides the FastAPI kernel :mod:`ailang.server`:
+a minimal JSON-RPC 2.0 over stdio implemented with the stdlib (one JSON
+request/response per line, newline-delimited), with no new MCP SDK dependency.
 
-业务逻辑零分叉：四个 tool 直接调用已有内核函数——
+Zero business-logic divergence: the four tools call existing kernel functions
+directly —
 
 - ``parse``  → :func:`ailang.adapter.parse_project`
 - ``query``  → :func:`ailang.query.ProjectIndex.query`
 - ``schema`` → :func:`ailang.schema.render_context`
 - ``budget`` → :func:`ailang.budget.select_within_budget`
 
-不经过 HTTP、不重复业务逻辑、不持有进程内草稿缓存（每次调用都按 ``root``
-重新解析），因此 :func:`handle_message` 是纯函数，便于测试；:func:`main`
-才真正占用 stdin/stdout 跑循环。
+No HTTP, no duplicated business logic, no in-process draft cache (each call
+re-parses from ``root``), so :func:`handle_message` is a pure function, easy
+to test; only :func:`main` actually occupies stdin/stdout to run the loop.
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ from .schema import InclusionLevel, render_context
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "ailang", "version": "0.1.0"}
 
-# tools/list 里的工具定义。annotations 全部只读（与内核只读定位一致）。
+# Tool definitions exposed via tools/list. All annotations are read-only
+# (consistent with the kernel's read-only positioning).
 _READ_ONLY = {"readOnlyHint": True, "destructiveHint": False}
 
 TOOLS: list[dict[str, Any]] = [
@@ -99,7 +101,7 @@ _TOOL_NAMES = frozenset(t["name"] for t in TOOLS)
 
 
 class _InvalidParams(Exception):
-    """参数缺失或非法 → JSON-RPC -32602。"""
+    """Missing or invalid parameters → JSON-RPC -32602."""
 
 
 def _require(arguments: dict[str, Any], key: str) -> Any:
@@ -200,9 +202,10 @@ def _result(rid: Any, result: Any) -> dict[str, Any]:
 
 
 def handle_message(request: dict[str, Any]) -> dict[str, Any]:
-    """处理一条 JSON-RPC 2.0 请求，返回响应 dict。
+    """Handle one JSON-RPC 2.0 request and return the response dict.
 
-    纯函数：只读入参、只调用内核函数，不占 stdin/stdout、无模块级缓存。
+    Pure function: reads only its input, calls only kernel functions, does
+    not touch stdin/stdout, and has no module-level cache.
     """
     rid = request.get("id")
     method = request.get("method")
@@ -234,7 +237,7 @@ def handle_message(request: dict[str, Any]) -> dict[str, Any]:
             text = _TOOL_HANDLERS[name](arguments)
         except _InvalidParams as exc:
             return _error(rid, -32602, str(exc))
-        except Exception as exc:  # 内核异常一律转成 JSON-RPC error，绝不崩循环
+        except Exception as exc:  # Kernel exceptions always become JSON-RPC errors; the loop must never crash
             return _error(rid, -32602, f"{type(exc).__name__}: {exc}")
         return _result(rid, {"content": [{"type": "text", "text": text}]})
 
@@ -242,7 +245,7 @@ def handle_message(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    """stdio 循环：按行读 stdin，写一行 JSON 响应到 stdout。"""
+    """stdio loop: read stdin line by line, write one JSON response to stdout."""
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -250,7 +253,7 @@ def main() -> None:
         try:
             request = json.loads(line)
             response = handle_message(request)
-        except Exception as exc:  # 非法 JSON/非 dict 请求也要回标准 error
+        except Exception as exc:  # Invalid JSON / non-dict requests still get a standard error reply
             response = _error(None, -32602, f"invalid request: {exc}")
         sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
         sys.stdout.flush()

@@ -1,8 +1,11 @@
-"""P0-2 契约验证 + 自动修复闭环。
+"""P0-2 contract verification + auto-repair loop.
 
-函数级前置/后置条件、不变量；执行后自动验证，失败产出结构化诊断（复用 P0-1），
-并通过修复器回调形成"验证→反例→AI 修复→再验证"的闭环。
-对应设计文档：契约验证 + 自动修复闭环（Dafny/Lean/AlphaVerus 路线）。
+Function-level preconditions/postconditions and invariants; verified
+automatically after execution, with failures producing structured diagnostics
+(reusing P0-1) and feeding a fixer callback to close the loop of
+"verify -> counterexample -> AI repair -> re-verify".
+Corresponding design doc: contract verification + auto-repair loop
+(the Dafny/Lean/AlphaVerus route).
 """
 
 from __future__ import annotations
@@ -25,11 +28,11 @@ Predicate = Callable[..., bool]
 
 @dataclass(frozen=True)
 class Contract:
-    """附着在宿主函数上的语义契约。
+    """Semantic contract attached to a host function.
 
-    - preconditions: 调用前必须成立（接收函数原参数）
-    - postconditions: 调用后必须成立（第一个参数为 result，其后为原参数）
-    - invariants: 不变量（接收函数原参数，前后都检查）
+    - preconditions: must hold before the call (receives the function's original arguments)
+    - postconditions: must hold after the call (first argument is the result, followed by the original arguments)
+    - invariants: invariants (receive the original arguments; checked both before and after)
     """
 
     function_name: str
@@ -59,7 +62,7 @@ class RepairLoopResult:
 
 
 def _safe_predicate(predicate: Predicate, *args: Any, **kwargs: Any) -> bool:
-    """执行谓词；异常视为违反（宿主类型不匹配等）。"""
+    """Run a predicate; exceptions count as violations (e.g. host type mismatches)."""
     try:
         return bool(predicate(*args, **kwargs))
     except Exception:
@@ -67,7 +70,7 @@ def _safe_predicate(predicate: Predicate, *args: Any, **kwargs: Any) -> bool:
 
 
 class ContractVerifier:
-    """执行函数并校验其契约，产出结构化诊断。"""
+    """Runs a function, checks its contract, and produces structured diagnostics."""
 
     def verify(
         self,
@@ -80,24 +83,24 @@ class ContractVerifier:
         kwargs = kwargs or {}
         diagnostics: list[Diagnostic] = []
 
-        # 1) 前置条件（调用前）
+        # 1) Preconditions (before the call)
         if not all(_safe_predicate(p, *args, **kwargs) for p in contract.preconditions):
             diagnostics.append(
                 self._violation(contract, "precondition", args, "arguments violated precondition")
             )
             return VerificationResult(False, diagnostics=tuple(diagnostics))
 
-        # 2) 不变量（调用前）
+        # 2) Invariants (before the call)
         if not all(_safe_predicate(p, *args, **kwargs) for p in contract.invariants):
             diagnostics.append(
                 self._violation(contract, "invariant", args, "invariant violated before call")
             )
             return VerificationResult(False, diagnostics=tuple(diagnostics))
 
-        # 3) 执行宿主函数
+        # 3) Run the host function
         try:
             value = fn(*args, **kwargs)
-        except Exception as exc:  # 宿主异常也转成结构化诊断
+        except Exception as exc:  # host exceptions also become structured diagnostics
             diagnostics.append(
                 self._violation(
                     contract,
@@ -108,7 +111,7 @@ class ContractVerifier:
             )
             return VerificationResult(False, diagnostics=tuple(diagnostics))
 
-        # 4) 后置条件（调用后；第一个位置参数为 result，其余透传原参数）
+        # 4) Postconditions (after the call; first positional argument is the result, the rest pass through unchanged)
         if not all(
             _safe_predicate(p, value, *args, **kwargs)
             for p in contract.postconditions
@@ -123,7 +126,7 @@ class ContractVerifier:
             )
             return VerificationResult(False, value=value, diagnostics=tuple(diagnostics))
 
-        # 5) 不变量（调用后）
+        # 5) Invariants (after the call)
         if not all(_safe_predicate(p, *args, **kwargs) for p in contract.invariants):
             diagnostics.append(
                 self._violation(contract, "invariant", args, "invariant violated after call")
@@ -142,7 +145,7 @@ class ContractVerifier:
         fixer: Callable[[tuple[Diagnostic, ...], Callable[..., Any]], Callable[..., Any]],
         max_attempts: int = 5,
     ) -> RepairLoopResult:
-        """自动修复闭环：验证失败 → 把诊断交给修复器 → 再验证。"""
+        """Auto-repair loop: verification fails -> hand diagnostics to the fixer -> re-verify."""
         current = fn
         last_result = VerificationResult(False)
         last_diags: tuple[Diagnostic, ...] = ()

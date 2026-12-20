@@ -1,16 +1,21 @@
-"""语义层稳定输出 schema（P0：借鉴 Repomix 的 XML + 三级 inclusion）。
+"""Stable output schema for the semantic layer (P0: inspired by Repomix's XML
++ three inclusion levels).
 
-目标：给 AI/工具一份**确定性、可 diff、无损**的语义上下文。
+Goal: give AI/tools a **deterministic, diffable, lossless** semantic context.
 
-- 根分区 ``<ailang_context>``，固定子分区顺序：
-  ``<file_summary>`` → ``<skeleton>`` → ``<effects>`` → ``<contracts>`` → ``<obligations>``。
-- 三级 inclusion：``minimal``（仅 summary + skeleton）、``standard``（+ effects
-  + contracts）、``full``（+ obligations）。
-- **实现体（函数源码 body）默认不内联**：skeleton 只给 name/params/dependencies/
-  effect 标签/义务状态等客观字段；完整语义按需用 :func:`hydrate_function` 展开。
-- **语义层绝不交给有损压缩**：所有字段原样输出，不截断、不摘要、不丢弃。
+- Root partition ``<ailang_context>`` with a fixed sub-partition order:
+  ``<file_summary>`` → ``<skeleton>`` → ``<effects>`` → ``<contracts>`` → ``<obligations>``.
+- Three inclusion levels: ``minimal`` (summary + skeleton only), ``standard``
+  (+ effects + contracts), ``full`` (+ obligations).
+- **Function source bodies are not inlined by default**: the skeleton only
+  carries objective fields such as name/params/dependencies/effect
+  tags/obligation states; full semantics are expanded on demand with
+  :func:`hydrate_function`.
+- **The semantic layer is never handed to lossy compression**: all fields are
+  emitted as-is, no truncation, no summarization, no drops.
 
-只用 stdlib（``xml.etree.ElementTree`` + ``html.escape``）与现有 ailang 类型。
+Uses only the stdlib (``xml.etree.ElementTree`` + ``html.escape``) and
+existing ailang types.
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from .trust import Obligation
 
 
 class InclusionLevel(str, Enum):
-    """语义上下文的三级 inclusion。"""
+    """The three inclusion levels of the semantic context."""
 
     MINIMAL = "minimal"
     STANDARD = "standard"
@@ -36,7 +41,7 @@ class InclusionLevel(str, Enum):
 
 @dataclass(frozen=True)
 class _Fn:
-    """三种输入统一的内部函数视图（全部客观字段，无源码 body）。"""
+    """Internal function view unifying the three input kinds (objective fields only, no source body)."""
 
     name: str
     params: tuple[str, ...] = ()
@@ -74,7 +79,7 @@ def _coerce_fn(fn: Any) -> _Fn:
 
 
 def _normalize(source: Any) -> tuple[tuple[_Fn, ...], str, int, tuple[str, ...]]:
-    """返回 (按名字排序的函数, root, files_scanned, parse_errors)。"""
+    """Return (functions sorted by name, root, files_scanned, parse_errors)."""
     if isinstance(source, ProjectDraft):
         fns = tuple(_coerce_fn(f) for f in source.functions)
         root, scanned, errors = source.root, source.files_scanned, source.parse_errors
@@ -82,7 +87,8 @@ def _normalize(source: Any) -> tuple[tuple[_Fn, ...], str, int, tuple[str, ...]]
         fns = (_coerce_fn(source),)
         root, scanned, errors = "", 0, ()
     elif isinstance(source, SemanticIR):
-        # SemanticIR 只暴露 get/add/emit；为确定性按名字排序其已注册函数。
+        # SemanticIR only exposes get/add/emit; sort its registered functions
+        # by name for determinism.
         registered = getattr(source, "_functions", {}) or {}
         fns = tuple(_coerce_fn(f) for f in registered.values())
         root, scanned, errors = "", 0, ()
@@ -132,8 +138,9 @@ def _render_skeleton(
     deps = _add(f, "dependencies")
     for d in fn.dependencies:
         _add(deps, "dependency", name=d)
-    # 单数 <effect> / <obligation_state>：skeleton 恒给出客观标签，
-    # 但绝不使用 <effects>/<obligations> 分区名（那两级由 inclusion 控制）。
+    # Singular <effect> / <obligation_state>: the skeleton always carries the
+    # objective tags, but never the <effects>/<obligations> partition names
+    # (those two levels are controlled by inclusion).
     for e in fn.effects:
         _add(f, "effect", value=e)
     for ob in obligations.get(fn.name, ()):
@@ -194,10 +201,11 @@ def render_context(
     contracts: Mapping[str, Any] | None = None,
     obligations: Mapping[str, Any] | None = None,
 ) -> str:
-    """把 ProjectDraft / FunctionDraft / SemanticIR 渲染为稳定 XML 上下文。
+    """Render ProjectDraft / FunctionDraft / SemanticIR into a stable XML context.
 
-    ``contracts``: ``{函数名: (契约文本, ...)}``；``obligations``:
-    ``{函数名: (Obligation, ...)}``。二者默认空；语义字段原样输出，不压缩。
+    ``contracts``: ``{function name: (contract text, ...)}``; ``obligations``:
+    ``{function name: (Obligation, ...)}``. Both default to empty; semantic
+    fields are emitted as-is, uncompressed.
     """
     level = _level(inclusion)
     contracts = contracts or {}
@@ -238,7 +246,7 @@ def hydrate_function(
     contracts: Mapping[str, Any] | None = None,
     obligations: Mapping[str, Any] | None = None,
 ) -> str:
-    """按函数名展开完整语义（skeleton + effects + contracts + obligations）。"""
+    """Fully expand semantics by function name (skeleton + effects + contracts + obligations)."""
     contracts = contracts or {}
     obligations = obligations or {}
     fns, _root, _scanned, _errors = _normalize(source)
@@ -256,7 +264,7 @@ def hydrate_function(
 
 
 def _pretty(elem: ET.Element, level: int = 0) -> str:
-    """确定性的缩进序列化；用 stdlib 转义，避免依赖 lxml/minidom 的空白差异。"""
+    """Deterministic indented serialization; escapes with the stdlib to avoid lxml/minidom whitespace differences."""
     ind = "  " * level
     attrs = "".join(f' {k}="{_escape(v, quote=True)}"' for k, v in elem.attrib.items())
     text = _escape(elem.text, quote=False) if elem.text else ""

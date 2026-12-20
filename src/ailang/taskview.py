@@ -1,7 +1,9 @@
-"""P2-1 任务条件化视图：按任务标签切片语义。
+"""P2-1 Task-conditioned view: slice semantics by task tags.
 
-对应设计文档：任务条件化视图（Addy Osmani）——改前端时只加载相关语义，
-不加载数据库迁移警告，解决静态文件无法按任务条件化。
+Corresponds to the design document: task-conditioned view (Addy Osmani) --
+when changing the frontend, load only relevant semantics and not database
+migration warnings, solving the fact that static files cannot be
+conditioned by task.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ class TaskContext:
 
 
 class TaskView:
-    """按任务标签加载语义切片，保持插入顺序（可复现）。"""
+    """Load semantic slices by task tags, preserving insertion order (reproducible)."""
 
     def __init__(self, units: list[SemanticUnit]):
         self._units = list(units)

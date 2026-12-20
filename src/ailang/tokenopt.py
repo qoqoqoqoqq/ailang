@@ -1,7 +1,9 @@
-"""P2-2 Token 优化语法：紧凑表示 + 人审核时的美化渲染。
+"""P2-2 Token optimization syntax: compact representation + pretty rendering for human review.
 
-对应设计文档：Token 优化语法（SimPy, ISSTA'24）——去掉面向人阅读的格式 token，
-同样语义占更少 token；审核界面自动美化渲染给人看。
+Corresponds to the design document: token optimization syntax (SimPy,
+ISSTA'24) -- strip away human-oriented formatting tokens so the same
+semantics occupy fewer tokens; the review UI automatically renders a
+pretty version for humans.
 """
 
 from __future__ import annotations
@@ -12,18 +14,18 @@ from .crosslang import IRFunction
 
 
 class CompactSyntax:
-    """给 AI 读写的紧凑表示：去掉空格、冗长关键字，用分隔符。"""
+    """Compact representation for AI reading and writing: no spaces, no verbose keywords, separators instead."""
 
     @staticmethod
     def encode(fn: IRFunction) -> str:
-        # 格式：name|p1,p2|eff1,eff2
+        # Format: name|p1,p2|eff1,eff2
         params = ",".join(fn.params)
         effects = ",".join(fn.effects)
         return f"{fn.name}|{params}|{effects}"
 
 
 class Renderer:
-    """给人审核的美化渲染。"""
+    """Pretty rendering for human review."""
 
     @staticmethod
     def render(fn: IRFunction) -> str:

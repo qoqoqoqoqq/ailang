@@ -1,17 +1,23 @@
-"""契约可信机制补强（ROADMAP P1-1）：Onus ledger 三态 + 两级空洞 + 反作弊。
+"""Contract trust hardening (ROADMAP P1-1): Onus-style three-state ledger
++ two-level vacuity + anti-cheating.
 
-借鉴调研 §2 的三项技术，但只借结构不引依赖：
+Three techniques borrowed from research §2, structure only, no new dependencies:
 
-- **Onus ledger 三态字段**：每条义务输出 ``{状态, 理由, 位置, 验证器, 上次验证环境}``。
-  状态取 ``checked`` / ``skipped`` / ``unknown``，严格区分「有证据验证过」、
-  「明确跳过」与「根本没有验证环境」。缺验证环境**绝不**算 proved/checked——
-  这是本模块最重要的诚实底线。
-- **vacuity 两级判定**：``total``（整份契约无义务，对任何实现都成立）与
-  ``partial``（某条义务被显式标记为空洞，如 "vacuous-any-implementation"）。
-- **反作弊过滤**：契约被放宽（义务降级 PROVED→ASSUMED、或义务被删除）时
-  报 ``CONTRACT_WEAKENED``，防止「修复」其实是放宽契约蒙混过关。
+- **Onus-style three-state ledger fields**: each obligation emits
+  ``{state, reason, location, verifier, last_verified_env}``. The state is
+  ``checked`` / ``skipped`` / ``unknown``, strictly distinguishing
+  "verified with evidence", "explicitly skipped", and "no verification
+  environment at all". A missing verification environment is **never**
+  counted as proved/checked — this module's most important honesty floor.
+- **Two-level vacuity**: ``total`` (a contract with no obligations, satisfied
+  by any implementation) and ``partial`` (an obligation explicitly marked as
+  vacuous, e.g. "vacuous-any-implementation").
+- **Anti-cheating filter**: when a contract is weakened (an obligation
+  downgraded PROVED→ASSUMED, or an obligation deleted), ``CONTRACT_WEAKENED``
+  is reported, so a "fix" cannot sneak through by relaxing the contract.
 
-全部为纯函数式 API（frozen dataclass + tuple），可复现、可 diff、零副作用。
+All APIs are purely functional (frozen dataclass + tuple): reproducible,
+diffable, and side-effect free.
 """
 
 from __future__ import annotations
@@ -37,16 +43,17 @@ from .trust import (
 
 
 class LedgerState(str, Enum):
-    """账本对账状态：验证环境的可用性决定状态，而非义务自身的声明。"""
+    """Ledger reconciliation state: the availability of a verification
+    environment determines the state, not the obligation's own claim."""
 
-    CHECKED = "checked"    # 有验证环境，且义务经该环境验证过
-    SKIPPED = "skipped"    # 明确标记跳过（环境值为 None）
-    UNKNOWN = "unknown"    # 没有验证环境信息——绝不算 proved/checked
+    CHECKED = "checked"    # A verification environment exists and the obligation was verified in it
+    SKIPPED = "skipped"    # Explicitly marked as skipped (environment value is None)
+    UNKNOWN = "unknown"    # No verification environment info — never counted as proved/checked
 
 
 @dataclass(frozen=True)
 class ObligationLedgerEntry:
-    """单条义务的账本条目（字段固定、不可变）。"""
+    """Ledger entry for a single obligation (fixed fields, immutable)."""
 
     state: LedgerState
     reason: str
@@ -57,7 +64,7 @@ class ObligationLedgerEntry:
 
 @dataclass(frozen=True)
 class LedgerResult:
-    """一份契约的账本对账结果：条目 + 三态计数。"""
+    """Ledger reconciliation result for one contract: entries + three-state counts."""
 
     entries: tuple[ObligationLedgerEntry, ...] = field(default_factory=tuple)
     counts: dict[str, int] = field(default_factory=dict)
@@ -82,13 +89,16 @@ def reconcile(
     contract: ContractSource,
     verifier_environments: Mapping[str, str | None],
 ) -> LedgerResult:
-    """按验证环境对账每条义务，返回固定结构的账本。
+    """Reconcile each obligation against its verification environment,
+    returning a ledger with a fixed structure.
 
-    ``verifier_environments`` 是 ``义务名 -> 验证环境标识`` 的映射：
+    ``verifier_environments`` maps ``obligation name -> verification
+    environment identifier``:
 
-    - 有字符串值（如 ``"ci"``）→ ``CHECKED``，记录该环境；
-    - 显式 ``None`` → ``SKIPPED``；
-    - key 缺失 → ``UNKNOWN``，**即使义务本身是 PROVED 也不算验证过**。
+    - A string value (e.g. ``"ci"``) → ``CHECKED``, recording that environment;
+    - An explicit ``None`` → ``SKIPPED``;
+    - Missing key → ``UNKNOWN``; **even a PROVED obligation is not counted as
+      verified**.
     """
     entries: list[ObligationLedgerEntry] = []
     for obligation in contract.obligations:
@@ -160,7 +170,8 @@ def _vacuity_diags(
 
 
 def check_vacuity(contract: ContractSource) -> list[Diagnostic]:
-    """两级空洞判定：整份契约无任何义务→total；含显式空洞义务→partial。"""
+    """Two-level vacuity: a contract with no obligations at all → total;
+    containing an explicitly vacuous obligation → partial."""
     if contract.vacuous or not contract.obligations:
         return _vacuity_diags(
             contract, "vacuous contract: satisfied by any implementation",
@@ -179,12 +190,12 @@ def check_vacuity(contract: ContractSource) -> list[Diagnostic]:
 def detect_weakening(
     before: ContractSource, after: ContractSource
 ) -> list[Diagnostic]:
-    """反作弊：契约在修复闭环中被放宽时报警。
+    """Anti-cheating: flag when a contract is weakened within a fix loop.
 
-    两类放宽：
+    Two kinds of weakening:
 
-    1. 同名义务状态降级（PROVED/RUNTIME_CHECK → ASSUMED）；
-    2. 义务被删除（旧契约有、新契约无）。
+    1. A same-named obligation downgraded (PROVED/RUNTIME_CHECK → ASSUMED);
+    2. An obligation deleted (present in the old contract, absent in the new).
     """
     rank = {
         ObligationState.PROVED: 3,
@@ -244,7 +255,8 @@ def detect_weakening(
 
 @dataclass(frozen=True)
 class ContractLedger:
-    """把三个补强能力组合到现有 :class:`TrustChecker` 上的门面。"""
+    """Facade composing the three hardening capabilities onto the existing
+    :class:`TrustChecker`."""
 
     strict: bool = True
 
@@ -273,7 +285,8 @@ class ContractLedger:
         *,
         before: ContractSource | None = None,
     ) -> tuple[LedgerResult, list[Diagnostic]]:
-        """一次性返回账本与全部诊断（可信/空洞/放宽三类合并）。"""
+        """Return the ledger and all diagnostics in one call (trust / vacuity /
+        weakening, merged)."""
         diagnostics = list(self.trust_check(contract).diagnostics)
         diagnostics.extend(self.check_vacuity(contract))
         if before is not None:

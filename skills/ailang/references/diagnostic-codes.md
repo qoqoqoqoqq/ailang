@@ -1,38 +1,38 @@
-# ailang 诊断码与修复动作
+# ailang Diagnostic Codes and Fix Actions
 
-来源：`src/ailang/diagnostics.py::DiagnosticCode`（稳定机器可读错误码）。
+Source: `src/ailang/diagnostics.py::DiagnosticCode` (stable, machine-readable error codes).
 
-## 严重度
+## Severity
 
-| severity | 含义 | agent 动作 |
+| severity | Meaning | Agent action |
 |---|---|---|
-| `error` | 必须修复 | 按对应诊断码产出修复；ERROR 且无 fixes 时 `needs_fix=True` |
-| `warning` | 供人审核 | 标出供人确认，不擅自改（尤其"仅假定"义务） |
-| `info` | 提示 | 一般忽略 |
+| `error` | Must be fixed | Produce a fix per the corresponding diagnostic code; ERROR with no fixes sets `needs_fix=True` |
+| `warning` | For human review | Flag for human confirmation; do not change on your own (especially ASSUMED obligations) |
+| `info` | Notice | Generally ignore |
 
-## 诊断码
+## Diagnostic codes
 
-| code | 触发 | 修复动作 |
+| code | Trigger | Fix action |
 |---|---|---|
-| `SYNTAX_ERROR` | 语义层语法错误 | 按 `fixes[].description` 修语法；勿猜语义 |
-| `TYPE_ERROR` | 类型不匹配 | 对照函数签名修类型 |
-| `CONTRACT_VIOLATION` | 前置/后置/不变量失败 | 看反例参数，判断是契约过严还是实现错误；**勿直接放宽契约**（防作弊） |
-| `CONTRACT_UNTRUSTED` | 严格模式下存在"仅假定"义务或未交叉验证 | 补交叉验证证据，把 ASSUMED 升级为 PROVED/RUNTIME_CHECK，或降级为宽松模式并交人审核 |
-| `CONTRACT_WEAKENED` | 修复契约时义务被降级或删除（与 `before` 对比），契约被放宽的反作弊信号 | **不要当成修好了**：恢复被降级/删除的义务，或补上真实验证证据；放宽契约蒙混过关无效 |
-| `VACUOUS_CONTRACT` | 空洞契约（恒真/无信息量） | 补真实约束；不要为了满足检查写 `lambda: True` |
-| `EFFECT_VIOLATION` | effect 越权（如未声明网络访问） | 在语义层补 effect 标注，或调整访问控制策略 |
-| `CONSISTENCY_DRIFT` | 语义层与源码哈希不一致 | 重新从当前源码生成语义层。**注意**：这是粗粒度信号，不指出漂移类型，也不区分无关的正常演化——需人工判断 |
-| `QUERY_ERROR` | 结构化查询字段/算子非法 | 检查 field ∈ {function_name,dependencies,effects}、op ∈ {equals,contains} |
+| `SYNTAX_ERROR` | Semantic layer syntax error | Fix the syntax per `fixes[].description`; do not guess semantics |
+| `TYPE_ERROR` | Type mismatch | Fix the type against the function signature |
+| `CONTRACT_VIOLATION` | Precondition / postcondition / invariant failure | Inspect the counterexample input and judge whether the contract is too strict or the implementation is wrong; **do not weaken the contract directly** (anti-cheating) |
+| `CONTRACT_UNTRUSTED` | Strict mode with ASSUMED obligations or missing cross-validation | Add cross-validation evidence and upgrade ASSUMED to PROVED/RUNTIME_CHECK, or switch to lenient mode and hand it to a human for review |
+| `CONTRACT_WEAKENED` | An obligation was downgraded or deleted while fixing the contract (compared with `before`) — anti-cheating signal of a weakened contract | **Do not treat it as fixed**: restore the downgraded/deleted obligation, or add genuine verification evidence; quietly weakening the contract does not count |
+| `VACUOUS_CONTRACT` | Vacuous contract (always true / carries no information) | Add real constraints; do not write `lambda: True` just to satisfy a check |
+| `EFFECT_VIOLATION` | Unauthorized effect (e.g. undeclared network access) | Add the effect annotation to the semantic layer, or adjust the access-control policy |
+| `CONSISTENCY_DRIFT` | Semantic layer out of sync with the source hash | Regenerate the semantic layer from the current source. **Note**: this is a coarse-grained signal; it does not indicate the drift type, nor distinguish unrelated normal evolution — human judgment is required |
+| `QUERY_ERROR` | Invalid field/operator in a structured query | Check field ∈ {function_name,dependencies,effects}, op ∈ {equals,contains} |
 
-## 义务三态（trust.py）
+## Three-state obligations (trust.py)
 
-| 状态 | 含义 |
+| State | Meaning |
 |---|---|
-| `PROVED` | 已证明（交叉验证通过） |
-| `RUNTIME_CHECK` | 运行时检查（可带不确定性） |
-| `ASSUMED` | 仅假定（严格模式拒绝，宽松模式 WARNING） |
+| `PROVED` | Proven (cross-validation passed) |
+| `RUNTIME_CHECK` | Runtime-checked (may carry uncertainty) |
+| `ASSUMED` | Assumed only (rejected in strict mode; WARNING in lenient mode) |
 
-## 反自欺提示
+## Anti-self-deception notes
 
-- 字符级命中诊断码 ≠ 真正修复。例如 `CONSISTENCY_DRIFT` 只说"漂移了"，不说是契约过时、依赖缺失还是符号重命名。
-- 修复后必须重新验证（换源码哈希重跑 check-drift），不要只看"我改了"。
+- Hitting a diagnostic code at character level ≠ a real fix. For example, `CONSISTENCY_DRIFT` only says "it drifted" without saying whether the contract is stale, a dependency is missing, or a symbol was renamed.
+- After any fix you must re-verify (re-run check-drift with an updated source hash); do not just look at "I changed it".

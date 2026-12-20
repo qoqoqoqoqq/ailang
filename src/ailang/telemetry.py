@@ -1,14 +1,17 @@
-"""可选、本地、隐私最小化的运行遥测。
+"""Optional, local, privacy-minimal runtime telemetry.
 
-原则（见 README「遥测与隐私」）：
-- **默认关闭（opt-in）**：只有显式开启才记录。
-- **仅本地存储**：写 ``~/.ailang/telemetry.jsonl``，不联网、不回传。
-- **最小化字段**：只记匿名运行指标；绝不收集源码/路径/题干/答案/API key。
-- **用户可控**：随时查看开关与计数、清空、导出后自愿分享。
+Principles (see the "Telemetry and Privacy" section in the README):
+- **Off by default (opt-in)**: nothing is recorded unless explicitly enabled.
+- **Local storage only**: writes to ``~/.ailang/telemetry.jsonl``; no network
+  access, no upload.
+- **Minimal fields**: anonymous runtime metrics only; source code, paths,
+  prompts, answers and API keys are never collected.
+- **User controlled**: inspect the switch and counts, clear, or export and
+  voluntarily share at any time.
 
-开启方式（任一）：
-- 环境变量 ``AILANG_TELEMETRY=1``
-- 配置文件 ``~/.ailang/telemetry.json`` 中 ``{"enabled": true}``
+Enable via either of:
+- environment variable ``AILANG_TELEMETRY=1``
+- config file ``~/.ailang/telemetry.json`` with ``{"enabled": true}``
 """
 
 from __future__ import annotations
@@ -20,14 +23,14 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-# 允许记录的事件字段白名单（防止误存敏感信息）。
+# Field whitelist for recorded events (guards against accidentally persisting sensitive data).
 _ALLOWED_FIELDS = frozenset(
     {"ts", "event", "duration_ms", "ok", "error_code", "model", "tokens"}
 )
 
 
 def telemetry_dir() -> Path:
-    """遥测文件目录（可用 AILANG_TELEMETRY_DIR 覆盖，便于测试/隔离）。"""
+    """Telemetry directory (override with AILANG_TELEMETRY_DIR for testing/isolation)."""
     override = os.environ.get("AILANG_TELEMETRY_DIR")
     return Path(override).expanduser() if override else Path.home() / ".ailang"
 
@@ -42,7 +45,7 @@ def config_path() -> Path:
 
 @dataclass(frozen=True)
 class TelemetryEvent:
-    """一条匿名运行指标。字段固定，杜绝任意内容写入。"""
+    """One anonymous runtime metric. Fields are fixed to prevent arbitrary content from being written."""
 
     event: str
     duration_ms: int = 0
@@ -54,12 +57,12 @@ class TelemetryEvent:
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        # 白名单兜底：只保留允许字段。
+        # Whitelist backstop: keep only allowed fields.
         return {k: v for k, v in data.items() if k in _ALLOWED_FIELDS}
 
 
 class TelemetryStore:
-    """本地遥测存储。默认关闭；开启时也只追加匿名指标。"""
+    """Local telemetry store. Off by default; even when enabled it only appends anonymous metrics."""
 
     def __init__(self, *, enabled: bool | None = None) -> None:
         if enabled is None:
@@ -81,7 +84,7 @@ class TelemetryStore:
         return False
 
     def record(self, event: TelemetryEvent) -> bool:
-        """记录一条事件；未开启时静默跳过。返回是否实际写入。"""
+        """Record one event; silently skipped when disabled. Returns whether it was actually written."""
         if not self.enabled:
             return False
         path = events_path()
@@ -98,7 +101,7 @@ class TelemetryStore:
             return sum(1 for line in fh if line.strip())
 
     def export(self) -> list[dict[str, Any]]:
-        """导出全部事件（供用户自愿分享）。"""
+        """Export all events (for voluntary sharing by the user)."""
         path = events_path()
         if not path.exists():
             return []
@@ -114,7 +117,7 @@ class TelemetryStore:
         return result
 
     def clear(self) -> int:
-        """清空本地事件，返回被清除的条数。"""
+        """Clear local events and return the number of removed entries."""
         events = self.export()
         path = events_path()
         if path.exists():

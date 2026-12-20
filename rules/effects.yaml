@@ -1,7 +1,8 @@
-# ailang effect 规则文件（P1-4「effect 规则外置」）
-# ast-grep YAML 规则思路的极简可读版本：纯文本缩进解析，不引入 pyyaml。
-# 语义必须与 src/ailang/adapter.py 的 _EFFECT_HINTS 完全对齐：
-# 同样的调用名 → 同样的 effect 类别。
+# ailang effect rules file (P1-4 "externally-defined effect rules")
+# A minimal readable take on the ast-grep YAML rules idea: pure-text indented
+# parsing, no pyyaml dependency.
+# Semantics must align exactly with _EFFECT_HINTS in src/ailang/adapter.py:
+# the same call name → the same effect category.
 effects:
   - name: network
     hints: [requests, httpx, urllib, aiohttp, fetch, openai, invoke, create, chat, completion, urlopen, post, get]

@@ -1,7 +1,7 @@
-# ailang HTTP 内核契约
+# ailang HTTP Kernel Contract
 
-所有入口（Web UI / Skill / 编辑器）共用此内核，地址默认 `http://127.0.0.1:8765`。
-完整机器可读契约见 `GET /openapi.json`。
+All entry points (Web UI / Skill / editor) share this kernel; the default address is `http://127.0.0.1:8765`.
+The complete machine-readable contract is available at `GET /openapi.json`.
 
 ## GET /health
 
@@ -11,60 +11,60 @@
 
 ## POST /api/parse
 
-请求：`{"root": "/abs/path", "max_files": 500, "language": null}`
-- `language` 省略或 null → 按扩展名自动探测（Python/TS/Rust/Go/C）
-- 指定 → `python|typescript|rust|go|c`
+Request: `{"root": "/abs/path", "max_files": 500, "language": null}`
+- `language` omitted or null → auto-detected by extension (Python/TS/Rust/Go/C)
+- Specified → `python|typescript|rust|go|c`
 
-响应：`{"root":..., "files_scanned":N, "parse_errors":[...], "functions":[{name,params,dependencies,effects,docstring,origin,line}]}`
+Response: `{"root":..., "files_scanned":N, "parse_errors":[...], "functions":[{name,params,dependencies,effects,docstring,origin,line}]}`
 
 ## POST /api/query
 
-请求：`{"root": null, "field": "dependencies", "op": "contains", "value": "helper"}`
+Request: `{"root": null, "field": "dependencies", "op": "contains", "value": "helper"}`
 - `field` ∈ `function_name|dependencies|effects`
 - `op` ∈ `equals|contains`
 
-响应：`{"count":N, "results":[{function_name,dependencies,effects}]}`
+Response: `{"count":N, "results":[{function_name,dependencies,effects}]}`
 
 ## POST /api/check-drift
 
-请求：`{"root": null, "observed_source_hash": "sha256...", "snapshots": [{function, semantic_hash, source_path, source_hash, update_succeeded}]}`
-- `observed_source_hash` 是从当前源码**独立重算**的哈希；省略则用快照自报值（弱校验）
-- 响应：`{"has_drift":bool, "drift_count":N, "diagnostics":[{code, severity, message, location, fixes}]}`
+Request: `{"root": null, "observed_source_hash": "sha256...", "snapshots": [{function, semantic_hash, source_path, source_hash, update_succeeded}]}`
+- `observed_source_hash` is a hash **independently recomputed** from the current source; if omitted, the snapshot's self-reported value is used (weak verification)
+- Response: `{"has_drift":bool, "drift_count":N, "diagnostics":[{code, severity, message, location, fixes}]}`
 
 ## POST /api/symbols
 
-两版符号集合分类（零逻辑分叉）。
-请求：`{"before": [...], "after": [...]}`
-- `before` / `after` 均为 `list[id]` 或 `{id: fingerprint_tokens}`；后者可驱动重命名与漂移判定
-- 响应：`{"renamed":[...], "moved":[...], "drifted":[...], "added":[...], "removed":[...]}`
+Classify two symbol-set versions (zero logic divergence).
+Request: `{"before": [...], "after": [...]}`
+- `before` / `after` are each a `list[id]` or `{id: fingerprint_tokens}`; the latter enables rename and drift detection
+- Response: `{"renamed":[...], "moved":[...], "drifted":[...], "added":[...], "removed":[...]}`
 
 ## GET /api/effect-rules
 
-查看外置 effect 规则（`rules/effects.yaml`），纯只读；响应为规则表字典。
+Inspect the externalized effect rules (`rules/effects.yaml`), purely read-only; the response is the rule table dictionary.
 
 ## POST /api/effect-rules/match
 
-请求：`{"call_name": "requests.get"}`
-- 响应：`{"call_name": "requests.get", "effects": [...]}`；口径与 `adapter._infer_effects` 一致
+Request: `{"call_name": "requests.get"}`
+- Response: `{"call_name": "requests.get", "effects": [...]}`; consistent with `adapter._infer_effects`
 
 ## POST /api/drift-report
 
-漂移报告 + 可复现断言 + 时间线 + SARIF 子集（复用一致性守护）。
-请求：
+Drift report + reproducible assertions + timeline + SARIF subset (reuses the consistency guardian).
+Request:
 ```json
 {"snapshots": [{function, semantic_hash, source_path, source_hash, update_succeeded}],
  "observed_source_hash": "sha256...", "per_file_observed": {"path": "sha256..."},
  "at_utc": "2026-01-01T00:00:00Z", "fail_on_any_drift": true, "max_drifts": null}
 ```
-- `snapshots` 必填；`observed_source_hash` 全局独立观测指纹（省略则用快照自报值，弱校验）
-- `per_file_observed` 逐文件当前哈希账本，提供时按文件精确对账并定位受影响函数
-- `fail_on_any_drift` 默认 true；`max_drifts` 可选，漂移数上限断言
-- 响应：`{"report":{...}, "suite":{"passed":bool,"reason":...}, "timeline_markdown":"...", "sarif":{...}}`
+- `snapshots` is required; `observed_source_hash` is the global independently observed fingerprint (if omitted, the snapshots' self-reported value is used, weak verification)
+- `per_file_observed` is a per-file ledger of current hashes; when provided, reconciliation is done per file and affected functions are located
+- `fail_on_any_drift` defaults to true; `max_drifts` is an optional assertion on the drift count ceiling
+- Response: `{"report":{...}, "suite":{"passed":bool,"reason":...}, "timeline_markdown":"...", "sarif":{...}}`
 
 ## POST /api/ledger
 
-契约账本对账（三态计账 + 两级空洞 + 反作弊，组合 TrustChecker）。
-请求：
+Contract ledger reconciliation (three-state accounting + two-level vacuousness + anti-cheating, composed from TrustChecker).
+Request:
 ```json
 {"contract": {"function": "f", "obligations": [{"name": "post", "state": "proved"}],
               "generated_in_separate_step": true, "cross_validated": true, "vacuous": false},
@@ -72,16 +72,16 @@
  "before": null, "strict": true}
 ```
 - `obligations[].state` ∈ `proved|runtime_check|assumed`
-- `verifier_environments`：义务名→验证环境；有值=checked，显式 `null`=skipped，缺失=unknown
-- `before` 提供修复前契约时启用反作弊放宽检测；`strict` 默认 true（仅假定义务视为 ERROR）
-- 响应：`{"ledger": {"entries":[...], "counts":{...}}, "diagnostics":[{code, severity, message, ...}]}`
+- `verifier_environments`: obligation name → verifier environment; a value = checked, explicit `null` = skipped, missing = unknown
+- Providing `before` (the pre-fix contract) enables anti-cheating weakening detection; `strict` defaults to true (ASSUMED obligations are treated as ERROR)
+- Response: `{"ledger": {"entries":[...], "counts":{...}}, "diagnostics":[{code, severity, message, ...}]}`
 
-## 遥测端点（默认关闭，仅本地）
+## Telemetry endpoints (off by default, local only)
 
-- `GET /api/telemetry/status` — 开关、事件数、存储位置
-- `GET /api/telemetry/export` — 导出匿名指标
-- `DELETE /api/telemetry/clear` — 清空
+- `GET /api/telemetry/status` — toggle, event count, storage location
+- `GET /api/telemetry/export` — export anonymous metrics
+- `DELETE /api/telemetry/clear` — clear
 
-## 错误
+## Errors
 
-HTTP 400：参数非法（非目录、非法 language/field/op）；HTTP 404：未 parse 的 root。
+HTTP 400: invalid parameters (not a directory, invalid language/field/op); HTTP 404: root not yet parsed.

@@ -1,11 +1,13 @@
-"""P0-4 约束解码语法：把**语义层自身**的输出约束编译成 JSON Schema / 正则。
+"""P0-4 constrained-decoding grammar: compiles output constraints of the **semantic layer itself** into JSON Schema / regex.
 
-对应设计文档：约束解码语法（LMQL / Outlines / Guidance）——语法规则编译成
-LLM 解码时的 CFG/正则约束，AI 生成时不可能产生语法错误。
+Corresponding design doc: constrained decoding grammar (LMQL / Outlines /
+Guidance) — grammar rules compile into CFG/regex constraints applied during
+LLM decoding, making syntactic errors impossible at generation time.
 
-范围收窄（arXiv:2606.21619）：约束解码只作用于我们定义的语义层语法，
-**不约束宿主语言代码**。把宿主语言纳入约束会把模型逼到低概率区域，
-反而降低功能正确性。
+Scope narrowing (arXiv:2606.21619): constrained decoding applies only to the
+semantic-layer grammar we define, **never to host-language code**. Constraining
+host-language code pushes the model into low-probability regions and actually
+reduces functional correctness.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ class FieldType(str, Enum):
 
 
 class ConstraintScope(str, Enum):
-    """约束解码的作用域。"""
+    """Scope of constrained decoding."""
 
     SEMANTIC_LAYER = "semantic_layer"
     HOST_LANGUAGE = "host_language"
@@ -66,10 +68,10 @@ _REGEX_HINTS = {
 
 
 class ConstraintCompiler:
-    """编译结构化输出约束，并校验 AI 的输出。"""
+    """Compiles structured-output constraints and validates AI output."""
 
     def __init__(self, scope: ConstraintScope = ConstraintScope.SEMANTIC_LAYER):
-        # 宿主语言作用域被明确禁止，构造时即拒绝。
+        # The host-language scope is explicitly forbidden and rejected at construction time.
         if scope != ConstraintScope.SEMANTIC_LAYER:
             raise ValueError(
                 "constraint decoding applies only to the semantic layer, "
@@ -109,14 +111,14 @@ class ConstraintCompiler:
         return _REGEX_HINTS[field_type]
 
     def validate(self, spec: StructSpec, raw_output: str) -> ValidationResult:
-        """校验一段 AI 的语义层输出（JSON 文本）是否符合结构约束。"""
+        """Validates a piece of AI semantic-layer output (JSON text) against the structural constraints."""
         diagnostics: list[Diagnostic] = []
 
         try:
             payload = json.loads(raw_output)
         except json.JSONDecodeError as exc:
-            # 宿主语言源码不是 JSON —— 给出明确的语义层范围提示，而不是泛泛的
-            # "invalid JSON"，避免误导 AI 去修复宿主代码。
+            # Host-language source is not JSON — emit an explicit semantic-layer scope hint
+            # instead of a generic "invalid JSON", so the AI is not misled into fixing host code.
             looks_like_host_code = any(
                 token in raw_output
                 for token in ("def ", "class ", "fn ", "func ", "let ", "import ")
@@ -151,7 +153,7 @@ class ConstraintCompiler:
 
         expected = {f.name: f for f in spec.fields}
 
-        # 必需字段缺失
+        # Missing required fields
         for field in spec.fields:
             if field.required and field.name not in payload:
                 diagnostics.append(
@@ -164,7 +166,7 @@ class ConstraintCompiler:
                     )
                 )
 
-        # 字段类型不符
+        # Field type mismatches
         for name, value in payload.items():
             field = expected.get(name)
             if field is None:

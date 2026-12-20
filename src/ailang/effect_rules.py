@@ -1,11 +1,16 @@
-"""P1-4「effect 规则外置」核心模块：把硬编码 effect 识别规则外置为可读规则文件。
+"""P1-4 "externally-defined effect rules" core module: move hardcoded effect
+recognition rules into a readable rules file.
 
-设计要点：
-- 规则文件 ``rules/effects.yaml`` 采用极简可读的缩进文本（YAML 风格），
-  用标准库自写解析器，**不引入 pyyaml 或任何新依赖**；
-- 语义与 ``adapter._EFFECT_HINTS`` 完全对齐：同样的调用名 → 同样的 effect 类别；
-- 别名归一化与 ``budget._effect_categories`` 同口径（``DATABASE_READ`` → ``database``）；
-- 纯文本解析 + 极小开销，作为 ast-grep 子进程方案的 POC 替代验证。
+Design points:
+- The rules file ``rules/effects.yaml`` uses minimal readable indented text
+  (YAML style), parsed by a hand-written stdlib parser — **no pyyaml or any
+  new dependency**;
+- Semantics align exactly with ``adapter._EFFECT_HINTS``: the same call name
+  → the same effect category;
+- Alias normalization matches ``budget._effect_categories`` (``DATABASE_READ``
+  → ``database``);
+- Pure-stdlib parsing with minimal overhead, validated as a POC alternative
+  to the ast-grep subprocess approach.
 """
 
 from __future__ import annotations
@@ -19,14 +24,15 @@ DEFAULT_RULES_RELPATH = Path("rules") / "effects.yaml"
 
 @dataclass(frozen=True)
 class EffectRule:
-    """一条 effect 规则：类别名 + 触发它的调用名线索。"""
+    """One effect rule: a category name plus the call-name hints that trigger it."""
 
     name: str
     hints: tuple[str, ...] = field(default_factory=tuple)
 
 
 def _repo_root() -> Path:
-    """从 ``__file__`` 向上找仓库根（含 ``rules/effects.yaml`` 或 ``pyproject.toml``）。"""
+    """Walk up from ``__file__`` to find the repo root (containing
+    ``rules/effects.yaml`` or ``pyproject.toml``)."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / DEFAULT_RULES_RELPATH).is_file() or (parent / "pyproject.toml").is_file():
@@ -35,7 +41,7 @@ def _repo_root() -> Path:
 
 
 def _scalar(value: str) -> str:
-    """去掉可选的单/双引号包裹。"""
+    """Strip optional single/double quote wrapping."""
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
         return value[1:-1]
@@ -43,7 +49,7 @@ def _scalar(value: str) -> str:
 
 
 def _parse_list(value: str) -> list[str]:
-    """解析 ``[a, b, c]`` 形态的行内列表。"""
+    """Parse an inline list of the form ``[a, b, c]``."""
     value = value.strip()
     if not (value.startswith("[") and value.endswith("]")):
         raise ValueError(f"hints 必须是方括号列表，得到 {value!r}")
@@ -54,7 +60,7 @@ def _parse_list(value: str) -> list[str]:
 
 
 def _parse(text: str) -> tuple[EffectRule, ...]:
-    """极简缩进文本解析；格式错误一律抛 ``ValueError``。"""
+    """Minimal indented-text parsing; any format error raises ``ValueError``."""
     saw_header = False
     current: dict[str, Any] | None = None
     collecting_hints = False
@@ -74,7 +80,7 @@ def _parse(text: str) -> tuple[EffectRule, ...]:
 
         if stripped.startswith("- "):
             body = stripped[2:].strip()
-            # 块列表形态的 hints 项（缩进深于字段行）。
+            # Block-list style hints item (indented deeper than the field line).
             if collecting_hints and current is not None and indent > 4:
                 current["hints"].append(_scalar(body))
                 continue
@@ -109,7 +115,7 @@ def _parse(text: str) -> tuple[EffectRule, ...]:
 
     rules: list[EffectRule] = []
     for entry in entries:
-        hints = tuple(dict.fromkeys(entry["hints"]))  # 去重保序
+        hints = tuple(dict.fromkeys(entry["hints"]))  # Deduplicate, preserving order
         if not hints:
             raise ValueError(f"规则 {entry['name']!r} 没有 hints")
         rules.append(EffectRule(name=entry["name"], hints=hints))
@@ -118,19 +124,19 @@ def _parse(text: str) -> tuple[EffectRule, ...]:
 
 @dataclass(frozen=True)
 class EffectRuleSet:
-    """一组 effect 规则；不可变（frozen dataclass + tuple 字段）。"""
+    """A set of effect rules; immutable (frozen dataclass + tuple fields)."""
 
     rules: tuple[EffectRule, ...] = field(default_factory=tuple)
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> "EffectRuleSet":
-        """加载规则文件；默认读仓库根的 ``rules/effects.yaml``。"""
+        """Load the rules file; defaults to the repo root's ``rules/effects.yaml``."""
         target = _repo_root() / DEFAULT_RULES_RELPATH if path is None else Path(path)
         return cls(_parse(target.read_text(encoding="utf-8")))
 
     @classmethod
     def from_legacy_hints(cls, hints: dict) -> "EffectRuleSet":
-        """从 ``adapter._EFFECT_HINTS`` 结构构造，供对照测试。"""
+        """Build from the ``adapter._EFFECT_HINTS`` structure, for comparison tests."""
         rules = tuple(
             EffectRule(name=name, hints=tuple(dict.fromkeys(sequence)))
             for name, sequence in hints.items()
@@ -138,11 +144,13 @@ class EffectRuleSet:
         return cls(rules=rules)
 
     def match(self, call_name: str) -> tuple[str, ...]:
-        """大小写不敏感地匹配调用名，返回去重保序的 effect 类别元组。
+        """Match a call name case-insensitively, returning a deduplicated,
+        order-preserving tuple of effect categories.
 
-        每类的匹配键 = 类别名本身（兼容 ``DATABASE_READ`` 这类别名）+
-        该类所有 hints；匹配逻辑与 ``adapter._infer_effects`` 的
-        ``hint in call_name`` 同口径，输出顺序按规则定义顺序。
+        Each category's match keys = the category name itself (also covering
+        aliases like ``DATABASE_READ``) + all of that category's hints; the
+        matching logic mirrors ``adapter._infer_effects``'s
+        ``hint in call_name``, with output ordered by rule definition order.
         """
         lowered = call_name.lower()
         found: list[str] = []
@@ -154,7 +162,7 @@ class EffectRuleSet:
         return tuple(found)
 
     def to_dict(self) -> dict[str, list[dict[str, Any]]]:
-        """还原成规则文件的字典表示。"""
+        """Restore the dictionary representation of the rules file."""
         return {
             "effects": [
                 {"name": rule.name, "hints": list(rule.hints)}

@@ -1,13 +1,16 @@
-"""P0-5 契约可信机制。
+"""P0-5 contract trust mechanism.
 
-设计文档（2026-12-19「外部核实与修订」）要求：
-- 契约与实现由**不同步骤**生成，不能同一步生成后直接采信；
-- 契约需经**测试交叉验证**；
-- 每条契约义务有三种状态：**已证明 / 运行时检查 / 仅假定**，取代原先
-  ``UNVERIFIED`` 的两分法；
-- 对"任何实现都能满足"的**空洞契约**报警。
+The design doc (2026-12-19, "External Verification and Revision") requires:
+- contracts and implementations are generated in **separate steps**; a contract
+  generated in the same step cannot be trusted directly;
+- contracts must be **cross-validated by tests**;
+- every contract obligation carries one of three states:
+  **proved / runtime-checked / assumed**, replacing the former binary
+  ``UNVERIFIED`` split;
+- **vacuous contracts** (satisfied by any implementation) trigger a vacuity alert.
 
-严格模式不允许"仅假定"义务（ERROR）；宽松模式保留 WARNING 供审核 UI 高亮。
+Strict mode forbids "assumed" obligations (ERROR); lenient mode keeps a
+WARNING so the review UI can highlight them.
 """
 
 from __future__ import annotations
@@ -25,16 +28,16 @@ from .diagnostics import (
 
 
 class ObligationState(str, Enum):
-    """契约义务的可信状态（三态）。"""
+    """Trust states of contract obligations (three states)."""
 
-    PROVED = "proved"  # 已证明：静态验证通过
-    RUNTIME_CHECK = "runtime_check"  # 运行时检查：需在执行时断言
-    ASSUMED = "assumed"  # 仅假定：无证据，需人审核
+    PROVED = "proved"  # proved: passed static verification
+    RUNTIME_CHECK = "runtime_check"  # runtime-checked: must be asserted at execution time
+    ASSUMED = "assumed"  # assumed: no evidence; requires human review
 
 
 @dataclass(frozen=True)
 class Obligation:
-    """单条契约义务及其可信状态。"""
+    """A single contract obligation and its trust state."""
 
     name: str
     state: ObligationState
@@ -54,11 +57,11 @@ class Obligation:
 
 @dataclass(frozen=True)
 class ContractSource:
-    """契约的来源与可信前提。
+    """A contract's origin and trust preconditions.
 
-    - ``generated_in_separate_step``：契约是否与实现分步生成（必须为真）。
-    - ``cross_validated``：契约是否经过测试交叉验证（必须为真）。
-    - ``vacuous``：是否为空洞契约（对任何实现都成立）。
+    - ``generated_in_separate_step``: whether the contract was generated in a separate step from the implementation (must be true).
+    - ``cross_validated``: whether the contract was cross-validated by tests (must be true).
+    - ``vacuous``: whether the contract is vacuous (satisfied by any implementation).
     """
 
     function: str
@@ -92,7 +95,7 @@ class TrustCheckResult:
 
 
 class TrustChecker:
-    """校验契约是否满足"契约可信"前提。"""
+    """Checks whether a contract satisfies the contract-trust preconditions."""
 
     def __init__(self, *, strict: bool = True) -> None:
         self.strict = strict

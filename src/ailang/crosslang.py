@@ -1,7 +1,9 @@
-"""P2-3 跨语言统一语义 IR：语义层与宿主语言无关，可映射到多种宿主。
+"""P2-3 Cross-language unified semantic IR: the semantic layer is host-language independent and can map to many hosts.
 
-对应设计文档：跨语言统一语义 IR（BAML 多语言 client 生成是雏形）——
-AI 在 Python 项目积累的理解可迁移到 TS/Rust 项目。
+Corresponds to the design document: cross-language unified semantic IR
+(BAML's multi-language client generation is a rudimentary form) --
+understanding AI accumulates in Python projects can transfer to
+TS/Rust projects.
 """
 
 from __future__ import annotations
@@ -29,16 +31,16 @@ class IRFunction:
     name: str
     params: list[str] = field(default_factory=list)
     effects: list[str] = field(default_factory=list)
-    origin: str = ""  # 来源定位（如 "phone_ai.py"），仅语义层元数据，不参与执行
+    origin: str = ""  # Source locator (e.g. "phone_ai.py"), semantic-layer metadata only, not involved in execution
 
     def __post_init__(self) -> None:
-        # 冻结 dataclass 内部用 object.__setattr__ 保证可变字段也稳定
+        # Frozen dataclass uses object.__setattr__ internally to keep mutable fields stable
         object.__setattr__(self, "params", list(self.params))
         object.__setattr__(self, "effects", list(self.effects))
 
 
 class SemanticIR:
-    """宿主语言无关的函数语义中间表示。"""
+    """Host-language independent intermediate representation of function semantics."""
 
     def __init__(self) -> None:
         self._functions: dict[str, IRFunction] = {}
@@ -50,7 +52,7 @@ class SemanticIR:
         return self._functions.get(name)
 
     def emit(self, language: HostLanguage, name: str) -> str:
-        """把语义 IR 发射为指定宿主语言的函数签名桩。"""
+        """Emit the semantic IR as a function-signature stub in the given host language."""
         fn = self._functions.get(name)
         if fn is None:
             raise KeyError(f"unknown function: {name}")
@@ -68,5 +70,5 @@ class SemanticIR:
         raise ValueError(f"unsupported language: {language}")
 
     def supports(self, platform: TargetPlatform) -> bool:
-        """平台支持性：本 MVP 中除 BROWSER 外均支持（PURE/NETWORK 语义可适配）。"""
+        """Platform support: in this MVP everything except BROWSER is supported (PURE/NETWORK semantics are adaptable)."""
         return platform in {TargetPlatform.LOCAL, TargetPlatform.SERVERLESS}

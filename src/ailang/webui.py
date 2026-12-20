@@ -1,11 +1,15 @@
-"""本地 Web UI（NiceGUI），挂载到统一 HTTP 内核，零逻辑分叉。
+"""Local Web UI (NiceGUI), mounted onto the unified HTTP kernel with zero
+logic divergence.
 
-用法见官方示例 https://github.com/zauberzeug/nicegui/tree/main/examples/fastapi ：
-``ui.run_with(app, mount_path='/gui')`` 把 NiceGUI 挂到现有 FastAPI app。
-页面逻辑直接调用内核函数（parse_project / query / ConsistencyGuard），
-不自己起 HTTP 请求，避免端口/进程依赖。
+See the official example
+https://github.com/zauberzeug/nicegui/tree/main/examples/fastapi :
+``ui.run_with(app, mount_path='/gui')`` mounts NiceGUI onto an existing
+FastAPI app. Page logic calls kernel functions directly
+(parse_project / query / ConsistencyGuard) without issuing its own HTTP
+requests, avoiding port/process dependencies.
 
-依赖：nicegui（可选；缺失时 setup_webui 抛清晰错误，不影响纯 API 内核）。
+Dependency: nicegui (optional; setup_webui raises a clear error when missing,
+leaving the pure API kernel unaffected).
 """
 
 from __future__ import annotations
@@ -22,9 +26,11 @@ from .trust import ContractSource, Obligation, ObligationState
 
 
 def build_ledger_demo() -> tuple[Any, list[Any]]:
-    """构造「契约账本」演示数据（纯计算，供页面展示与测试复用）。
+    """Build the contract ledger demo data (pure computation, for page
+    display and test reuse).
 
-    只调用内核模块 ContractLedger，不重写对账/空洞判定逻辑。
+    Only calls the kernel module ContractLedger; reconciliation/vacuity logic
+    is not reimplemented.
     """
     contract = ContractSource(
         function="fetch",
@@ -38,14 +44,16 @@ def build_ledger_demo() -> tuple[Any, list[Any]]:
 
 
 def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
-    """把 ailang Web UI 挂到现有 FastAPI app。需要 nicegui 已安装。
+    """Mount the ailang Web UI onto an existing FastAPI app. Requires
+    nicegui to be installed.
 
-    注意：NiceGUI 的 ``ui.run_with`` 是全局单例操作，同一进程只能调用一次；
-    重复调用会抛 ``Cannot add middleware after an application has started``。
+    Note: NiceGUI's ``ui.run_with`` is a global singleton operation and can
+    only be called once per process; calling it again raises
+    ``Cannot add middleware after an application has started``.
     """
     try:
         from nicegui import ui
-    except ImportError as exc:  # pragma: no cover - 依赖缺失路径
+    except ImportError as exc:  # pragma: no cover - dependency-missing path
         raise RuntimeError(
             "nicegui is not installed; install ailang[webui] to enable the GUI"
         ) from exc
@@ -77,7 +85,7 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 return
             try:
                 draft = parse_project(root)
-            except Exception as exc:  # 展示给用户的错误，不吞
+            except Exception as exc:  # Shown to the user; never swallowed
                 status.text = f"解析失败：{exc}"
                 return
             status.text = (
@@ -111,7 +119,8 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
         ui.button("解析项目", on_click=do_parse).classes("mt-2")
 
     def _render_drift_panel(root: Path, draft: Any) -> None:
-        """漂移检测面板：演示逐文件账本对账 + 结构化定位。"""
+        """Drift detection panel: demonstrates per-file ledger reconciliation
+        plus structured localization."""
         with ui.expansion("语义层漂移检测", icon="shield").classes("w-full"):
             ui.markdown(
                 "独立校验：用 `per_file_observed` 逐文件账本对账，"
@@ -131,7 +140,8 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 source=SourceFingerprint(sample.origin, fp),
                 update_succeeded=True,
             )
-            # 账本把该文件记为"独立重算后的新哈希"，快照仍是旧值 → 触发漂移。
+            # The ledger records the file with a freshly recomputed hash while
+            # the snapshot still holds the old value → drift is triggered.
             report = ConsistencyGuard().check(
                 [snapshot], per_file_observed={sample.origin: "OBSERVED_NEW_HASH"}
             )
@@ -148,7 +158,8 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 ui.label("未检测到漂移").classes("text-green-500")
 
     def _render_ledger_panel() -> None:
-        """契约账本面板：用 ContractLedger 演示三态对账 + 空洞检测（纯展示）。"""
+        """Contract ledger panel: demonstrates three-state reconciliation and
+        vacuity detection with ContractLedger (display only)."""
         with ui.expansion("契约账本", icon="fact_check").classes("w-full"):
             ui.markdown(
                 "用 `ContractLedger` 对示例契约做三态对账："

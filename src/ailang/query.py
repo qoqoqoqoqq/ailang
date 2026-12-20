@@ -1,7 +1,8 @@
-"""P1-3 结构化查询接口：按依赖/effect 查询项目函数，探索可复现。
+"""P1-3 Structured query interface: query project functions by dependencies/effects, with reproducible exploration.
 
-对应设计文档：结构化查询接口（AOCI）——AI 用结构化查询探索项目，
-而非随意 grep，探索过程可复现。
+Corresponds to the design document: structured query interface (AOCI) --
+AI explores the project with structured queries instead of ad-hoc grep,
+and the exploration process is reproducible.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ class Query:
 
 
 class ProjectIndex:
-    """项目函数语义索引，支持结构化查询。"""
+    """Semantic index of project functions, supporting structured queries."""
 
     def __init__(self) -> None:
         self._records: list[FunctionRecord] = []
@@ -55,7 +56,7 @@ class ProjectIndex:
         self._records.append(record)
 
     def query(self, query: Query) -> list[FunctionRecord]:
-        """按查询条件过滤；保持插入顺序，保证结果可复现。"""
+        """Filter by query criteria; insertion order is preserved to keep results reproducible."""
         matches: list[FunctionRecord] = []
 
         for record in self._records:

@@ -1,5 +1,5 @@
-"""ailang — 面向 AI 读写的外挂式语义语言。
+"""ailang — an attachable semantic language for AI to read and write.
 
-以 AI 为第一读者和第一作者；人只做审核与理解。
-挂载在宿主语言之上（Python 优先），复用宿主生态。
+AI is the first reader and first author; humans only review and understand.
+Mounted on top of host languages (Python first), reusing the host ecosystem.
 """

@@ -1,15 +1,21 @@
-"""P0「预算视图端点」核心模块：语义字段打分排名 + token 预算选择。
+"""Core module for the P0 "budget view endpoint": semantic field scoring and
+ranking + token budget selection.
 
-借鉴 Aider repo map 的「图排名 + token 预算二分」思路，但**排名权重必须
-换成 ailang 的语义字段**（effect 类型 / 义务状态 / 查询命中），不抄它的
-命名启发式。全部为纯函数 + 冻结数据类，无新依赖。
+Inspired by Aider's repo map idea of "graph ranking + binary search over a
+token budget", but the **ranking weights must be replaced with ailang's
+semantic fields** (effect categories / obligation states / query hits), not
+its naming heuristics. Pure functions + frozen dataclasses throughout, no
+new dependencies.
 
-- ``rank_functions``：按语义字段给每个函数打分，降序返回，可解释（score + reasons）。
-- ``select_within_budget``：按排名贪心选择，**绝不突破预算**；放不下的大项跳过，
-  继续尝试更小的项；确定性（相同输入得到相同结果）。
+- ``rank_functions``: score each function by semantic fields, return in
+  descending order, explainable (score + reasons).
+- ``select_within_budget``: greedily select by rank, **never exceeding the
+  budget**; large items that don't fit are skipped while smaller ones are
+  still tried; deterministic (same input yields the same result).
 
-输入可是 ``FunctionDraft`` / ``FunctionRecord`` / ``IRFunction`` / ``ProjectDraft``
-或由它们组成的列表。token 用 ``CompactSyntax.encode`` 的紧凑文本长度 //4 估算。
+Input can be ``FunctionDraft`` / ``FunctionRecord`` / ``IRFunction`` /
+``ProjectDraft``, or a list of them. Tokens are estimated as the compact
+text length from ``CompactSyntax.encode`` // 4.
 """
 
 from __future__ import annotations
@@ -23,8 +29,10 @@ from .query import FunctionRecord, ProjectIndex, Query
 from .tokenopt import CompactSyntax
 from .trust import Obligation, ObligationState
 
-# 语义 effect 类别权重：副作用越强、越接近外部世界，越值得占用上下文。
-# NETWORK/DATABASE 最高（对齐 Aider 高价值节点，但依据是 effect 语义而非命名）。
+# Semantic effect category weights: the stronger the side effect and the
+# closer it gets to the outside world, the more it deserves context space.
+# NETWORK/DATABASE are highest (aligned with Aider's high-value nodes, but
+# justified by effect semantics rather than naming).
 EFFECT_WEIGHTS: dict[str, int] = {
     "network": 40,
     "database": 40,
@@ -35,23 +43,25 @@ EFFECT_WEIGHTS: dict[str, int] = {
     "parse": 5,
 }
 
-# 义务状态权重：未证明的义务（ASSUMED/RUNTIME_CHECK）最需 AI/人关注，优先级更高。
+# Obligation state weights: unproven obligations (ASSUMED/RUNTIME_CHECK)
+# need the most AI/human attention and get higher priority.
 OBLIGATION_WEIGHTS: dict[ObligationState, int] = {
     ObligationState.ASSUMED: 35,
     ObligationState.RUNTIME_CHECK: 20,
     ObligationState.PROVED: 5,
 }
 
-# 被查询命中的函数加分（personalization 的语义版本：命中=用户当前关注点）。
+# Bonus for functions hit by a query (semantic version of personalization:
+# a hit = what the user currently cares about).
 QUERY_HIT_BONUS = 15
 
 
 @dataclass(frozen=True)
 class RankedItem:
-    """一个函数的排名结果：分数、可解释理由、紧凑文本与 token 成本。"""
+    """Ranking result for one function: score, explainable reasons, compact text, and token cost."""
 
     name: str
-    key: str  # 排序 tie-break 键（= name），保证确定性
+    key: str  # sort tie-break key (= name) for determinism
     score: int
     reasons: tuple[str, ...] = field(default_factory=tuple)
     text: str = ""
@@ -60,17 +70,17 @@ class RankedItem:
 
 @dataclass(frozen=True)
 class BudgetSelection:
-    """预算内的选择结果。selected 按排名降序，绝不突破 estimated_tokens<=budget。"""
+    """Selection within the budget. selected is in descending rank order; estimated_tokens <= budget is never exceeded."""
 
     selected: tuple[RankedItem, ...] = field(default_factory=tuple)
     estimated_tokens: int = 0
     total_score: int = 0
 
 
-# ---- 输入规范化 ----
+# ---- Input normalization ----
 
 def _flatten(items: object) -> list[tuple[str, tuple[str, ...], tuple[str, ...]]]:
-    """把任意支持的输入规范成 (name, params, effects) 三元组列表。"""
+    """Normalize any supported input into a list of (name, params, effects) triples."""
     if isinstance(items, ProjectDraft):
         seq: Iterable[object] = items.functions
     elif isinstance(items, (FunctionDraft, FunctionRecord, IRFunction)):
@@ -96,9 +106,11 @@ def _flatten(items: object) -> list[tuple[str, tuple[str, ...], tuple[str, ...]]
 
 
 def _effect_categories(effects: tuple[str, ...]) -> list[str]:
-    """把原始 effect 字符串规范化为已知类别（大小写/别名无关，去重且保序）。
+    """Normalize raw effect strings into known categories (case/alias
+    insensitive, deduplicated with order preserved).
 
-    例如 ``DATABASE_READ`` -> ``database``。只识别已知类别，不发明语义。
+    For example ``DATABASE_READ`` -> ``database``. Only known categories are
+    recognized; no semantics are invented.
     """
     lowered = [e.lower() for e in effects]
     found: list[str] = []
@@ -112,7 +124,8 @@ def _resolve_query_hits(
     query_hits: set[str] | frozenset[str] | Query | None,
     normalized: list[tuple[str, tuple[str, ...], tuple[str, ...]]],
 ) -> set[str]:
-    """把查询命中参数解析成函数名集合。Query 走 ProjectIndex，保证与 /api/query 同口径。"""
+    """Resolve the query-hit parameter into a set of function names. A Query
+    goes through ProjectIndex, guaranteeing the same semantics as /api/query."""
     if query_hits is None:
         return set()
     if isinstance(query_hits, Query):
@@ -124,11 +137,11 @@ def _resolve_query_hits(
 
 
 def estimate_tokens(text: str) -> int:
-    """估算 token：紧凑文本每 4 字符约 1 token（确定性、无新依赖）。"""
+    """Estimate tokens: about 1 token per 4 characters of compact text (deterministic, no new dependencies)."""
     return len(text) // 4
 
 
-# ---- 核心 API ----
+# ---- Core API ----
 
 def rank_functions(
     items: object,
@@ -136,11 +149,13 @@ def rank_functions(
     obligations: dict[str, tuple[ObligationState | Obligation, ...]] | None = None,
     query_hits: set[str] | frozenset[str] | Query | None = None,
 ) -> list[RankedItem]:
-    """按语义字段给函数打分并降序排名。
+    """Score functions by semantic fields and rank them in descending order.
 
-    分数 = effect 类别权重之和 + 最高危义务状态权重 + 查询命中加分。
-    ``reasons`` 逐条说明得分来源，便于解释/审核。同分按 name 升序 tie-break，
-    因此输入顺序不影响结果（确定性）。
+    Score = sum of effect category weights + the weight of the
+    highest-risk obligation state + the query-hit bonus. ``reasons`` lists
+    the source of each point for explainability/review. Ties are broken by
+    ascending name, so input order does not affect the result
+    (deterministic).
     """
     normalized = _flatten(items)
     hits = _resolve_query_hits(query_hits, normalized)
@@ -193,10 +208,13 @@ def select_within_budget(
     obligations: dict[str, tuple[ObligationState | Obligation, ...]] | None = None,
     query_hits: set[str] | frozenset[str] | Query | None = None,
 ) -> BudgetSelection:
-    """在 token 预算内选出最高分子集，**绝不突破预算**。
+    """Select the highest-scoring subset within the token budget, **never
+    exceeding the budget**.
 
-    按排名降序贪心：能放下就选，放不下就跳过继续试更小的项。单个条目的文本
-    用 CompactSyntax 估算 token，总成本是各条目估算值之和（保守，不漏算分隔符）。
+    Greedy in descending rank order: take an item if it fits, skip it and
+    keep trying smaller ones otherwise. Each item's text is estimated with
+    CompactSyntax; total cost is the sum of the per-item estimates
+    (conservative, separators are not undercounted).
     """
     ranked = rank_functions(items, obligations=obligations, query_hits=query_hits)
     selected: list[RankedItem] = []

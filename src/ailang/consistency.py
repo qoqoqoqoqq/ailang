@@ -1,17 +1,23 @@
-"""一致性守护：代码变了语义层没跟上 → 报漂移，并定位到具体文件/函数。
+"""Consistency guardian: when code changes and the semantic layer lags behind, report drift, pinpointing the file/function.
 
-对应设计文档：一致性守护（AOCI 增量维护）——作为"AI 维护语义层"的兜底，
-防止语义层随代码演化腐烂。
+Corresponds to the design document: consistency guardian (AOCI
+incremental maintenance) -- the safety net for "AI maintains the
+semantic layer", preventing semantic decay as code evolves.
 
-独立校验（arXiv:2607.25431）：增量索引可能"每次更新都报告成功，却返回错误
-结果"。因此守护不能只看更新步骤是否成功，必须**重新比对源码实际状态**
-（``observed_source_hash`` / ``per_file_observed``）与语义快照。
+Independent verification (arXiv:2607.25431): incremental indexing may
+"report success on every update yet return wrong results". The guardian
+therefore must not just check whether the update step succeeded; it must
+**re-compare the actual source state** (``observed_source_hash`` /
+``per_file_observed``) against the semantic snapshots.
 
-两种对账模式（向后兼容）：
-- 粗粒度（旧）：只传 ``observed_source_hash`` → 整体哈希不等就报漂移。
-- 逐文件账本（新，ROADMAP P0「一致性守护升级」）：传 ``per_file_observed``
-  （路径→当前独立重算哈希的映射）→ 按文件精确对账，报告受影响函数，
-  并区分"正常演化"（无关文件变化不误报）。这正是相对竞品的差异点。
+Two reconciliation modes (backward compatible):
+- Coarse-grained (old): pass only ``observed_source_hash`` -> any
+  whole-hash mismatch is reported as drift.
+- Per-file ledger (new, ROADMAP P0 "consistency guardian upgrade"): pass
+  ``per_file_observed`` (path -> independently recomputed hash mapping)
+  -> reconcile per file exactly, report affected functions, and
+  distinguish "normal evolution" (unrelated file changes do not cause
+  false positives). This is the differentiator versus competitors.
 """
 
 from __future__ import annotations
@@ -52,7 +58,7 @@ class ConsistencyReport:
 
 
 class ConsistencyGuard:
-    """比对语义快照与源码指纹，检测语义层是否落后于代码。"""
+    """Compare semantic snapshots against source fingerprints to detect whether the semantic layer lags behind the code."""
 
     def check(
         self,
@@ -61,19 +67,24 @@ class ConsistencyGuard:
         observed_source_hash: str | None = None,
         per_file_observed: dict[str, str] | None = None,
     ) -> ConsistencyReport:
-        """独立校验语义层是否与源码实际状态一致。
+        """Independently verify whether the semantic layer matches the actual source state.
 
-        ``observed_source_hash`` 是从当前源码**重新独立**计算出的整体指纹；
-        ``per_file_observed`` 是逐文件指纹账本（路径→独立重算哈希）。
+        ``observed_source_hash`` is a whole-tree fingerprint **recomputed
+        independently** from the current source; ``per_file_observed`` is
+        a per-file fingerprint ledger (path -> independently recomputed
+        hash).
 
-        提供 ``per_file_observed`` 时走逐文件精确对账（新）；否则退回粗粒度
-        整体比对（旧行为）。两者都不提供时用快照自报哈希，等价于"信任快照"。
+        When ``per_file_observed`` is provided, exact per-file
+        reconciliation runs (new); otherwise it falls back to coarse
+        whole-tree comparison (old behavior). When neither is provided,
+        the snapshot's self-reported hash is used, which is equivalent to
+        "trusting the snapshot".
         """
         if per_file_observed is not None:
             return self._check_ledger(snapshots, per_file_observed)
         return self._check_coarse(snapshots, observed_source_hash)
 
-    # ---- 粗粒度（旧行为，保持兼容） ----
+    # ---- Coarse-grained (old behavior, kept for compatibility) ----
 
     @staticmethod
     def _check_coarse(
@@ -83,7 +94,7 @@ class ConsistencyGuard:
         drifts: list[Diagnostic] = []
         for snapshot in snapshots:
             actual_hash = observed_source_hash or snapshot.source.content_hash
-            # 独立校验：即便更新步骤报告成功，只要重新比对发现哈希不一致就报漂移。
+            # Independent verification: even if the update step reported success, report drift whenever re-comparison reveals a hash mismatch.
             if snapshot.semantic_hash != actual_hash:
                 detail = (
                     f"independent source hash mismatch "
@@ -124,19 +135,22 @@ class ConsistencyGuard:
                 )
         return ConsistencyReport(tuple(drifts))
 
-    # ---- 逐文件账本（新行为） ----
+    # ---- Per-file ledger (new behavior) ----
 
     @staticmethod
     def _check_ledger(
         snapshots: list[SemanticSnapshot],
         per_file_observed: dict[str, str],
     ) -> ConsistencyReport:
-        """按文件对账：每个文件一条诊断，带受影响函数与陈旧信号。
+        """Reconcile per file: one diagnostic per file, with affected functions and a stale signal.
 
-        文件在账本中缺失时退回快照自报哈希（不误报）；账本里与语义快照无关的
-        文件变化（如 readme.md）被忽略——这就是"区分正常演化"的关键。
+        When a file is missing from the ledger, fall back to the
+        snapshot's self-reported hash (no false positive); changes in
+        files unrelated to the semantic snapshots in the ledger (such as
+        readme.md) are ignored -- this is the key to "distinguishing
+        normal evolution".
         """
-        # 按 path 分组，收集每个文件下语义层与观测哈希不一致的函数。
+        # Group by path, collecting functions whose semantic layer mismatches the observed hash for each file.
         by_path: dict[str, list[SemanticSnapshot]] = {}
         for snapshot in snapshots:
             observed = per_file_observed.get(
@@ -150,7 +164,7 @@ class ConsistencyGuard:
             observed_hash = per_file_observed.get(path, stale_snaps[0].source.content_hash)
             recorded_hash = stale_snaps[0].semantic_hash
             affected = [s.function for s in stale_snaps]
-            # 只要该文件下有一个函数自报更新成功，就标记"成功但漂移"。
+            # If any function under this file self-reported a successful update, mark it as "reported success but drifted".
             reported_success = any(s.update_succeeded for s in stale_snaps)
             all_failed = all(not s.update_succeeded for s in stale_snaps)
             signal = (

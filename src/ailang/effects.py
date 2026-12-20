@@ -1,7 +1,9 @@
-"""P0-3 Effect 标注：副作用显式化、访问控制、自动并行分析。
+"""P0-3 Effect annotations: explicit side effects, access control, automatic parallelism analysis.
 
-对应设计文档：Effect 标注（Quasar, COLM 2026）——显式标注副作用，
-一眼看出函数会不会改数据库/发网络请求；支持访问控制与自动并行。
+Corresponding design doc: effect annotations (Quasar, COLM 2026) — side
+effects are declared explicitly so you can tell at a glance whether a function
+touches the database or the network; supports access control and automatic
+parallelization.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from .diagnostics import (
 
 
 class Effect(str, Enum):
-    """可观察的副作用类别。"""
+    """Observable side-effect categories."""
 
     PURE = "PURE"
     READ_FILE = "READ_FILE"
@@ -29,13 +31,13 @@ class Effect(str, Enum):
     TOOL_CALL = "TOOL_CALL"
 
 
-# 冲突集：两个函数若都含这些 effect 之一，则不能安全并行。
+# Conflict set: two functions that both include one of these effects cannot be safely parallelized.
 _CONFLICTING_EFFECTS = frozenset({Effect.WRITE_FILE, Effect.DATABASE, Effect.TOOL_CALL})
 
 
 @dataclass(frozen=True)
 class EffectAnnotation:
-    """附着在宿主函数上的副作用声明。"""
+    """Side-effect declaration attached to a host function."""
 
     function_name: str
     effects: frozenset[Effect] = field(default_factory=frozenset)
@@ -57,7 +59,7 @@ class EffectCheckResult:
 
 @dataclass(frozen=True)
 class EffectConflict:
-    """两个函数之间的 effect 冲突。"""
+    """An effect conflict between two functions."""
 
     function_a: str
     function_b: str
@@ -71,10 +73,10 @@ class ParallelPlan:
 
 
 class EffectChecker:
-    """检查 effect 是否越权，并分析函数能否并行。"""
+    """Checks for undeclared (unauthorized) effects and analyzes whether functions can run in parallel."""
 
     def __init__(self, policy: dict[str, DiagnosticSeverity] | None = None):
-        # policy: effect 名 → 严重度；未在 policy 中的 effect 默认不拦截。
+        # policy: effect name -> severity; effects not present in the policy are allowed by default.
         self._policy = policy or {}
 
     def check(
@@ -86,10 +88,10 @@ class EffectChecker:
 
         for effect in observed_effects:
             if effect in annotation.effects:
-                continue  # 已声明，允许
+                continue  # declared; allowed
             severity = self._policy.get(effect.value)
             if severity is None:
-                continue  # 策略未覆盖，默认允许
+                continue  # not covered by the policy; allowed by default
             if severity == DiagnosticSeverity.INFO:
                 continue
             suggested = (
@@ -111,7 +113,7 @@ class EffectChecker:
         return EffectCheckResult(not diagnostics, tuple(diagnostics))
 
     def plan_parallel(self, annotations: list[EffectAnnotation]) -> ParallelPlan:
-        """任意两函数若共享冲突 effect，则整体不能并行。"""
+        """If any two functions share a conflicting effect, the whole set cannot run in parallel."""
         conflicts: list[EffectConflict] = []
         for i, a in enumerate(annotations):
             for b in annotations[i + 1 :]:

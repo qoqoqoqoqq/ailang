@@ -1,17 +1,21 @@
-"""漂移可视化架构（ROADMAP P1-3）。
+"""Drift visualization architecture (ROADMAP P1-3).
 
-借鉴 Evidently 的三层架构，只借结构不引库（其数值漂移算法不适用于代码语义）：
+Borrow Evidently's three-layer architecture, structure only, no library
+(its numeric drift algorithms do not apply to code semantics):
 
-1. **Report**：:class:`DriftReport` —— 一次一致性检查的冻结汇总，从
-   :class:`~ailang.consistency.ConsistencyReport` 构造，带每文件漂移计数、
-   受影响函数、陈旧信号与可选时间戳。
-2. **Test Suite**：:class:`DriftTestSuite` —— 一组可复现的漂移断言/阈值，
-   ``evaluate`` 返回确定性的 :class:`TestResult`（pass/fail + 理由）。
-3. **监控 UI**：:class:`DriftTimeline` 累积历史漂移，``render_timeline_markdown``
-   渲染成可读、可 diff 的 Markdown 表格；:func:`as_sarif_subset` 对齐 SARIF
-   子集，供编辑器/LSP 查看器复用。
+1. **Report**: :class:`DriftReport` — a frozen summary of one consistency
+   check, built from :class:`~ailang.consistency.ConsistencyReport`, with
+   per-file drift counts, affected functions, stale signals, and an optional
+   timestamp.
+2. **Test Suite**: :class:`DriftTestSuite` — a set of reproducible drift
+   assertions/thresholds; ``evaluate`` returns a deterministic
+   :class:`TestResult` (pass/fail + reason).
+3. **Monitoring UI**: :class:`DriftTimeline` accumulates historical drift;
+   ``render_timeline_markdown`` renders a readable, diffable Markdown table;
+   :func:`as_sarif_subset` emits a SARIF subset for editors/LSP viewers to
+   reuse.
 
-全部只用 stdlib，不依赖 Evidently 或任何第三方库。
+Stdlib only; no dependency on Evidently or any third-party library.
 """
 from __future__ import annotations
 
@@ -21,7 +25,7 @@ from typing import Any
 from .consistency import ConsistencyReport
 from .diagnostics import DiagnosticCode, DiagnosticSeverity
 
-# SARIF 严重度映射：ERROR→error、WARNING→warning、其余（INFO）→note。
+# SARIF severity mapping: ERROR→error, WARNING→warning, others (INFO)→note.
 _SEVERITY_TO_LEVEL = {
     DiagnosticSeverity.ERROR: "error",
     DiagnosticSeverity.WARNING: "warning",
@@ -31,10 +35,10 @@ _SEVERITY_TO_LEVEL = {
 
 @dataclass(frozen=True)
 class DriftReport:
-    """一次检查的漂移汇总（冻结、可哈希、可比较）。
+    """Drift summary of one check (frozen, hashable, comparable).
 
     ``file_counts`` / ``affected_functions`` / ``stale_signals`` / ``codes``
-    都用 tuple 存不可变集合，保证确定性与可 diff。
+    all store immutable collections as tuples for determinism and diffability.
     """
 
     drift_count: int = 0
@@ -48,7 +52,8 @@ class DriftReport:
     def from_consistency(
         cls, report: ConsistencyReport, *, at_utc: str = ""
     ) -> DriftReport:
-        """从真实守护报告构造；按 path 分组计数，其余字段按诊断顺序展平。"""
+        """Build from a real guard report; counts grouped by path, remaining
+        fields flattened in diagnostic order."""
         counts: dict[str, int] = {}
         affected: list[str] = []
         signals: list[str] = []
@@ -74,7 +79,7 @@ class DriftReport:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """序列化为扁平 dict（list 字段便于 JSON 化）。"""
+        """Serialize into a flat dict (list fields for easy JSON encoding)."""
         return {
             "at_utc": self.at_utc,
             "drift_count": self.drift_count,
@@ -87,9 +92,10 @@ class DriftReport:
 
 @dataclass(frozen=True)
 class TestResult:
-    """一次漂移断言的结果：是否通过 + 人类可读理由。"""
+    """Result of one drift assertion: pass/fail plus a human-readable reason."""
 
-    # 防止 pytest 把名字以 Test 开头的导入类当作测试类收集。
+    # Prevent pytest from collecting this imported class (name starts with
+    # "Test") as a test class.
     __test__ = False
 
     passed: bool
@@ -98,13 +104,14 @@ class TestResult:
 
 @dataclass(frozen=True)
 class DriftTestSuite:
-    """可复现的漂移断言/阈值（冻结，evaluate 无副作用）。"""
+    """Reproducible drift assertions/thresholds (frozen; evaluate is side-effect free)."""
 
     fail_on_any_drift: bool = False
     max_drifts: int | None = None
 
     def evaluate(self, report: DriftReport) -> TestResult:
-        """按配置断言报告，返回确定性的 pass/fail 与理由。"""
+        """Assert the report against the configured thresholds, returning a
+        deterministic pass/fail with a reason."""
         if self.fail_on_any_drift and report.drift_count:
             codes = ", ".join(report.codes) or "CONSISTENCY_DRIFT"
             return TestResult(
@@ -130,7 +137,8 @@ class DriftTestSuite:
 
 @dataclass(frozen=True)
 class DriftTimeline:
-    """历史漂移时间线：按 ``at_utc`` 字符串 ISO 排序，append 返回新实例。"""
+    """Historical drift timeline: sorted by the ``at_utc`` string (ISO order);
+    append returns a new instance."""
 
     _entries: tuple[DriftReport, ...] = field(default_factory=tuple)
 
@@ -139,14 +147,16 @@ class DriftTimeline:
         return self._entries
 
     def append(self, report: DriftReport) -> DriftTimeline:
-        """加入一条报告并按 at_utc 稳定排序（不修改原实例）。"""
+        """Append a report and sort stably by at_utc (the original instance is
+        not modified)."""
         merged = self._entries + (report,)
         ordered = tuple(sorted(merged, key=lambda r: r.at_utc))
         return DriftTimeline(ordered)
 
 
 def render_timeline_markdown(timeline: DriftTimeline) -> str:
-    """把时间线渲染成可读、可 diff 的 Markdown 表格（确定性）。"""
+    """Render the timeline into a readable, diffable Markdown table
+    (deterministic)."""
     if not timeline.entries:
         return "# 漂移时间线\n\n暂无漂移记录。\n"
     lines = [
@@ -166,10 +176,12 @@ def render_timeline_markdown(timeline: DriftTimeline) -> str:
 
 
 def as_sarif_subset(report: ConsistencyReport) -> dict[str, Any]:
-    """把守护报告转成 SARIF 2.1.0 子集，供编辑器/LSP 查看器复用。
+    """Convert the guard report into a SARIF 2.1.0 subset for editors/LSP
+    viewers to reuse.
 
-    每条 result 含 ``ruleId``（诊断码）、``level``（严重度映射）、
-    ``locations[].physicalLocation.artifactLocation.uri``（文件路径）。
+    Each result carries ``ruleId`` (diagnostic code), ``level`` (severity
+    mapping), and
+    ``locations[].physicalLocation.artifactLocation.uri`` (file path).
     """
     results: list[dict[str, Any]] = []
     for diag in report.drifts:

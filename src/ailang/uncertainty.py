@@ -1,11 +1,14 @@
-"""P1-1 不确定性量化：义务三态 + 置信度 + 审核队列。
+"""P1-1 Uncertainty quantification: three-state obligation + confidence + review queue.
 
-对应设计文档：不确定性量化（Quasar conformal prediction）——在 P0-5 的
-**义务三态基础上**，用置信度给"运行时检查 / 仅假定"的义务附加不确定性，
-审核界面只高亮低置信或"仅假定"处。
+Corresponds to the design document: uncertainty quantification (Quasar
+conformal prediction) -- building on the P0-5 **three-state obligation
+model**, attach uncertainty to "runtime check / assumed" obligations via
+confidence; the review UI highlights only low-confidence or "assumed"
+spots.
 
-衔接 P0-5（2026-12-19 修订）：标记不再自由浮动，必须绑定到一条
-``Obligation``；"已证明"的义务不允许带不确定性标记。
+Integration with P0-5 (2026-12-19 revision): markers are no longer
+free-floating and must be bound to an ``Obligation``; a "proved"
+obligation must not carry an uncertainty marker.
 """
 
 from __future__ import annotations
@@ -24,10 +27,10 @@ class Confidence(str, Enum):
 
 @dataclass(frozen=True)
 class UncertaintyMarker:
-    """AI 对某条义务的不确定性声明。
+    """An AI-declared uncertainty statement about an obligation.
 
-    ``obligation`` 必须是 ``RUNTIME_CHECK`` 或 ``ASSUMED``——已证明的义务
-    没有不确定性可言。
+    ``obligation`` must be ``RUNTIME_CHECK`` or ``ASSUMED`` -- a proved
+    obligation has no uncertainty to speak of.
     """
 
     function: str
@@ -48,12 +51,13 @@ class UncertaintyMarker:
 
 
 class ReviewQueue:
-    """人审核时只看重点项，避免被大量高置信内容淹没。
+    """During human review, show only the key items instead of drowning reviewers in high-confidence content.
 
-    高亮规则（依据三态）：
-    - "仅假定"义务无论置信度高低都高亮（它是三态里的审核重点）；
-    - 低置信度的"运行时检查"义务高亮；
-    - 高置信度的"运行时检查"义务不高亮。
+    Highlighting rules (based on the three states):
+    - "Assumed" obligations are always highlighted regardless of confidence
+      (they are the review focus within the three states);
+    - Low-confidence "runtime check" obligations are highlighted;
+    - High-confidence "runtime check" obligations are not highlighted.
     """
 
     def __init__(self) -> None:

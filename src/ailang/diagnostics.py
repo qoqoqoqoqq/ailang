@@ -1,7 +1,9 @@
-"""P0-1 机器可读错误协议。
+"""P0-1 machine-readable error protocol.
 
-把编译器/验证器的反馈做成结构化、可序列化、可被 AI 直接消费的诊断。
-对应设计文档：机器可读错误协议（Rust 诊断 + Dafny 验证反馈）。
+Turns compiler/verifier feedback into structured, serializable diagnostics
+that AI can consume directly.
+Corresponding design doc: machine-readable error protocol
+(Rust diagnostics + Dafny verification feedback).
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from typing import Any, Iterable
 
 
 class DiagnosticCode(str, Enum):
-    """稳定的机器可读错误码。"""
+    """Stable machine-readable diagnostic codes."""
 
     SYNTAX_ERROR = "SYNTAX_ERROR"
     TYPE_ERROR = "TYPE_ERROR"
@@ -27,7 +29,7 @@ class DiagnosticCode(str, Enum):
 
 
 class DiagnosticSeverity(str, Enum):
-    """严重度。ERROR 需 AI 修复；WARNING 供人审核；INFO 仅供提示。"""
+    """Severity. ERROR requires an AI fix; WARNING for human review; INFO is informational only."""
 
     ERROR = "error"
     WARNING = "warning"
@@ -36,7 +38,7 @@ class DiagnosticSeverity(str, Enum):
 
 @dataclass(frozen=True)
 class SourceLocation:
-    """定位到宿主源码的函数与行列。"""
+    """Function name plus line/column within host source code."""
 
     function: str
     line: int
@@ -48,7 +50,7 @@ class SourceLocation:
 
 @dataclass(frozen=True)
 class SuggestedFix:
-    """给 AI 的修复建议：自然语言描述 + 可选补丁片段。"""
+    """Fix suggestion for AI: natural-language description plus an optional patch snippet."""
 
     description: str
     patch: str = ""
@@ -58,7 +60,7 @@ class SuggestedFix:
 
 
 class MissingFixHint:
-    """ERROR 级诊断缺少修复建议时的提示对象（宽松模式可接受）。"""
+    """Hint object emitted when an ERROR diagnostic lacks a fix suggestion (acceptable in lenient mode)."""
 
     def __init__(self, text: str = "no automated fix available; human review required"):
         self.text = text
@@ -69,19 +71,19 @@ class MissingFixHint:
 
 @dataclass(frozen=True)
 class Diagnostic:
-    """单条结构化诊断。"""
+    """A single structured diagnostic."""
 
     code: DiagnosticCode
     severity: DiagnosticSeverity
     message: str
     location: SourceLocation
     fixes: tuple[SuggestedFix, ...] = field(default_factory=tuple)
-    # 机器可读的附加字段（如漂移定位的 path / observed_hash / affected_functions）。
-    # 默认空字典：所有既有构造点无需改动，保持向后兼容。
+    # Machine-readable extra fields (e.g. drift location: path / observed_hash / affected_functions).
+    # Defaults to an empty dict so all existing construction sites stay unchanged and backward compatible.
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        # Enum 校验：确保传入的是合法枚举成员（防止伪造 code/severity）
+        # Enum validation: ensure the value is a legitimate enum member (guards against forged code/severity).
         if not isinstance(self.code, DiagnosticCode):
             raise ValueError(f"invalid diagnostic code: {self.code!r}")
         if not isinstance(self.severity, DiagnosticSeverity):
@@ -112,7 +114,7 @@ class Diagnostic:
 
 
 class DiagnosticStream:
-    """诊断集合，支持收集、过滤与整体序列化为 AI 修复循环输入。"""
+    """A collection of diagnostics supporting gathering, filtering, and bulk serialization as AI repair-loop input."""
 
     def __init__(self, diagnostics: Iterable[Diagnostic] | None = None):
         self._items: list[Diagnostic] = list(diagnostics) if diagnostics else []

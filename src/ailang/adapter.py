@@ -1,13 +1,18 @@
-"""宿主语言 adapter：把真实 Python 代码库解析成 ailang 语义层草案。
+"""Host language adapter: parse a real Python codebase into an ailang semantic layer draft.
 
-这是"可挂到现有代码库、渐进采用"核心差异的落地：
-- 只读宿主源码，绝不修改它；
-- 用 Python 标准库 ``ast`` 提取函数/类签名、调用依赖、effect 线索；
-- 生成的是**草案（draft）**——客观事实，不含任务答案；由 AI 后续润色/补契约。
+This is the implementation of the core differentiator of "mounting onto existing
+codebases with incremental adoption":
+- Reads host source code only, never modifies it;
+- Uses the Python standard library ``ast`` to extract function/class signatures,
+  call dependencies, and effect clues;
+- Produces a **draft** — objective facts, no task answers; the AI refines it and
+  fills in contracts afterwards.
 
-设计约束（见 docs/.../2026-12-19-ai-language-design.md「给后续 AI 的提醒」）：
-- 语义层是外挂产物，不写回宿主源码；
-- 语义事实必须可从源码客观推导，不能臆测行为结论。
+Design constraints (see docs/.../2026-12-19-ai-language-design.md, the "reminder
+for future AI" section):
+- The semantic layer is an external artifact, never written back into host source;
+- Semantic facts must be objectively derivable from source code, never guessing
+  behavioral conclusions.
 """
 
 from __future__ import annotations
@@ -21,7 +26,8 @@ from .crosslang import HostLanguage, IRFunction, SemanticIR
 from .query import FunctionRecord, ProjectIndex
 
 
-# 根据调用名/属性名推断 effect 的启发式规则（保守：只标明显的）。
+# Heuristic rules for inferring effects from call/attribute names (conservative:
+# only flag the obvious ones).
 _EFFECT_HINTS: dict[str, tuple[str, ...]] = {
     "network": (
         "requests", "httpx", "urllib", "aiohttp", "fetch", "openai",
@@ -38,7 +44,7 @@ _EFFECT_HINTS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class FunctionDraft:
-    """从源码提取的一个函数语义草案。"""
+    """A per-function semantic draft extracted from source code."""
 
     name: str
     params: tuple[str, ...]
@@ -62,7 +68,7 @@ class FunctionDraft:
 
 @dataclass(frozen=True)
 class ProjectDraft:
-    """一个 Python 项目的语义层草案。"""
+    """A semantic layer draft for a Python project."""
 
     root: str
     functions: tuple[FunctionDraft, ...]
@@ -78,14 +84,14 @@ class ProjectDraft:
         }
 
     def project_index(self) -> ProjectIndex:
-        """转换成可查询的 ProjectIndex。"""
+        """Convert into a queryable ProjectIndex."""
         index = ProjectIndex()
         for f in self.functions:
             index.add(FunctionRecord(f.name, list(f.dependencies), list(f.effects)))
         return index
 
     def semantic_ir(self) -> SemanticIR:
-        """转换成宿主无关的 SemanticIR。"""
+        """Convert into a host-agnostic SemanticIR."""
         ir = SemanticIR()
         for f in self.functions:
             ir.add(IRFunction(f.name, list(f.params), list(f.effects), f.origin))
@@ -93,7 +99,7 @@ class ProjectDraft:
 
 
 def _call_name(node: ast.Call) -> str:
-    """把调用表达式还原成可读名字：f(...) / obj.method(...) / mod.f(...)。"""
+    """Reconstruct a readable name from a call expression: f(...) / obj.method(...) / mod.f(...)."""
     func = node.func
     if isinstance(func, ast.Name):
         return func.id
@@ -110,7 +116,7 @@ def _call_name(node: ast.Call) -> str:
 
 
 def _infer_effects(node: ast.AST) -> tuple[str, ...]:
-    """从函数体里的调用/异常推断 effect 线索（保守启发式）。"""
+    """Infer effect clues from calls/exceptions in a function body (conservative heuristic)."""
     found: set[str] = set()
     for sub in ast.walk(node):
         if isinstance(sub, ast.Call):
@@ -120,14 +126,15 @@ def _infer_effects(node: ast.AST) -> tuple[str, ...]:
                     found.add(effect)
         elif isinstance(sub, ast.Raise):
             found.add("raise")
-    # 排序保证可复现。
+    # Sorting guarantees reproducibility.
     return tuple(sorted(found))
 
 
 def _extract_functions(tree: ast.Module, origin: str) -> list[FunctionDraft]:
-    """从单个模块的 AST 提取顶层函数与方法。"""
+    """Extract top-level functions and methods from a single module's AST."""
     drafts: list[FunctionDraft] = []
-    # 收集所有 FunctionDef（含类方法），限定非空 dependencies 由调用边提取。
+    # Collect all FunctionDef nodes (including class methods); non-empty
+    # dependencies are extracted from call edges.
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -158,10 +165,11 @@ def _extract_functions(tree: ast.Module, origin: str) -> list[FunctionDraft]:
 
 
 def parse_project(root: str | Path, *, max_files: int = 500) -> ProjectDraft:
-    """解析一个 Python 项目目录，生成语义层草案。
+    """Parse a Python project directory and produce a semantic layer draft.
 
-    只读取 ``.py`` 文件，跳过隐藏目录与常见虚拟环境目录；遇到语法错误
-    记录到 ``parse_errors`` 并继续，不中断整体解析。
+    Reads only ``.py`` files, skipping hidden directories and common virtualenv
+    directories; syntax errors are recorded in ``parse_errors`` and parsing
+    continues without aborting the whole run.
     """
     root_path = Path(root).resolve()
     if not root_path.is_dir():

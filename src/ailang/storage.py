@@ -1,15 +1,21 @@
-"""语义层持久化：JSON 权威主文件 + 人可读 Markdown 参照视图。
+"""Semantic layer persistence: a JSON authoritative master file plus a human-readable Markdown review view.
 
-设计（用户 2026-12-20 拍板）：
-- ``.ailang/semantic-layer.json`` 是**唯一权威源**（source of truth）：机器读写、
-  AI 增量更新、可 diff、可校验；所有程序逻辑只读它。
-- ``.ailang/semantic-layer.md`` 是**人审核视图**：从 JSON 确定性渲染，供人快速
-  浏览/审核；明确标注「自动生成，勿手动编辑」，任何手改在下次 sync 时被覆盖。
-- 这与 ``tokenopt.py`` 的思路一致：机器紧凑编码 + 人审核美化渲染，各取所长；
-  避免了纯 YAML 作为权威源时「人读友好但 diff 碎」的问题。
+Design (decided by the user on 2026-12-20):
+- ``.ailang/semantic-layer.json`` is the **single source of truth**: machine
+  read/write, AI incremental updates, diffable, verifiable; all program logic
+  reads from it only.
+- ``.ailang/semantic-layer.md`` is the **human review view**: rendered
+  deterministically from the JSON for quick browsing/review; clearly marked as
+  "auto-generated, do not edit by hand" — any manual edit is overwritten on the
+  next sync.
+- This follows the same idea as ``tokenopt.py``: compact machine encoding plus
+  prettified human review rendering, each playing to its strengths; it avoids
+  the "human-friendly but fragmented diffs" problem of a pure YAML authority.
 
-冷启动（用户项目从未用过 ailang）：初次 ``init`` 只做两件事——建目录 + 写入
-从源码客观抽取的草案。不写回宿主源码、不要求项目预先改造。
+Cold start (a user project that has never used ailang): the initial ``init``
+does only two things — create the directory and write a draft objectively
+extracted from the source. Nothing is written back into host source and no
+upfront project restructuring is required.
 """
 
 from __future__ import annotations
@@ -34,7 +40,7 @@ _MD_BANNER = (
 
 
 class SemanticLayerStore:
-    """管理单个宿主项目的语义层持久化。"""
+    """Manage semantic layer persistence for a single host project."""
 
     def __init__(self, project_root: str | Path) -> None:
         self.root = Path(project_root).resolve()
@@ -42,10 +48,10 @@ class SemanticLayerStore:
         self.json_path = self.dir / JSON_FILE
         self.md_path = self.dir / MD_FILE
 
-    # ---- 写 ----
+    # ---- write ----
 
     def save(self, draft: ProjectDraft, *, with_markdown: bool = True) -> Path:
-        """把草案写成权威 JSON，并生成人可读视图；返回 JSON 路径。"""
+        """Write the draft as the authoritative JSON and generate the human-readable view; return the JSON path."""
         self.dir.mkdir(parents=True, exist_ok=True)
         payload = self._payload(draft)
         self.json_path.write_text(
@@ -56,7 +62,7 @@ class SemanticLayerStore:
         return self.json_path
 
     def sync_markdown(self) -> Path:
-        """从权威 JSON 重新渲染 Markdown 视图（覆盖任何手改）。"""
+        """Re-render the Markdown view from the authoritative JSON (overwriting any manual edits)."""
         payload = self.load_payload()
         lines = [
             _MD_BANNER.rstrip("\n"),
@@ -86,13 +92,13 @@ class SemanticLayerStore:
         self.md_path.write_text("\n".join(lines), encoding="utf-8")
         return self.md_path
 
-    # ---- 读 ----
+    # ---- read ----
 
     def exists(self) -> bool:
         return self.json_path.is_file()
 
     def load_payload(self) -> dict[str, Any]:
-        """读取权威 JSON；不存在或损坏时抛清晰错误。"""
+        """Read the authoritative JSON; raise a clear error when missing or corrupt."""
         if not self.json_path.is_file():
             raise FileNotFoundError(f"semantic layer not initialized: {self.json_path}")
         try:
@@ -107,7 +113,7 @@ class SemanticLayerStore:
         return data
 
     def load_draft(self) -> ProjectDraft:
-        """从权威 JSON 还原 ProjectDraft（供 query / IR 复用）。"""
+        """Rebuild a ProjectDraft from the authoritative JSON (reused by query / IR)."""
         data = self.load_payload()
         functions = tuple(
             FunctionDraft(
@@ -137,14 +143,14 @@ class SemanticLayerStore:
 
 
 def init_project(project_root: str | Path, draft: ProjectDraft) -> tuple[Path, Path]:
-    """冷启动入口：在现有项目建 .ailang/ 并写入初始草案。返回 (json, md) 路径。"""
+    """Cold start entry point: create .ailang/ in an existing project and write the initial draft. Returns (json, md) paths."""
     store = SemanticLayerStore(project_root)
     json_path = store.save(draft)
     return json_path, store.md_path
 
 
 def main() -> None:
-    """CLI 入口：ailang-init —— 在现有项目冷启动语义层（不改动宿主源码）。"""
+    """CLI entry point: ailang-init — cold start the semantic layer in an existing project (host source untouched)."""
     parser = argparse.ArgumentParser(
         description="Initialize ailang semantic layer in an existing project (read-only to host source)"
     )
@@ -176,7 +182,7 @@ def main() -> None:
             else parse_multilang(root, host, max_files=args.max_files)
         )
     else:
-        # 自动探测：复用 server 的策略但保持 CLI 独立（无 FastAPI 依赖）
+        # Auto-detection: reuse the server's strategy but keep the CLI standalone (no FastAPI dependency).
         from .server import _parse_auto
         draft = _parse_auto(root, args.max_files)
 
