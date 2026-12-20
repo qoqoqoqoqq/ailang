@@ -1,0 +1,81 @@
+# ailang 未来更新路线图
+
+> 本文件把 [开源生态调研](research/2026-12-20-oss-landscape.md) 查到的有用技术纳入迭代计划。调研数据为 2026-12-20 快照；所有外部项目的「有效性证据」均为作者自测或特定任务，**不能替代 ailang 自己的 A/B 验证**（见文末验收纪律）。
+
+## 当前基线（第一版实验版）
+
+- 12 个功能模块 + unified HTTP kernel（FastAPI）+ 5 种宿主语言解析（Python/TS/Rust/Go/C）。
+- 三入口共用内核已定架构：本地 Web 应用 / Agent Skill 包 / 编辑器接口。
+- 全量测试 310 passed。核心假设「语义层让 agent 更快/更准」仅初步正向证据，未经真实长期代码库完整验证。
+
+## 迭代原则（三条不变）
+
+1. **三入口共用 HTTP 内核**：任何新入口只做协议适配，业务逻辑零分叉。
+2. **不臆测语义**：骨架只出源码可客观推导的事实；契约/effect 的 AI 补全走独立可插拔层。
+3. **诚实汇报**：外部证据标注来源与局限，pytest 全绿 ≠ 语义层有效，A/B 要固定变量 + 换模型重测 + 反泄漏审计。
+
+---
+
+## 第一版实验版完善（P1 · 当前进行中）
+
+这三件是第一版的收尾，做完才算"三入口都可用 MVP + 挂载真实代码库"。技术选型来自调研第 3/4/6 节。
+
+| 任务 | 采纳技术 | 来源 | 落地方式 |
+|---|---|---|---|
+| 本地 Web UI | [NiceGUI](https://github.com/zauberzeug/nicegui)（16k★/MIT） | 调研 §6 | 纯 Python UI 直接挂现有 FastAPI 实例（官方 custom FastAPI 示例），零逻辑分叉；查看/诊断/漂移可视化，MVP 图用 [mermaid](https://github.com/mermaid-js/mermaid) 文本图 |
+| Agent Skill 包 | [agentskills 规范](https://github.com/agentskills/agentskills)（28k★） | 调研 §4 | 标准 `SKILL.md`（YAML frontmatter name/description + 渐进披露），schema/诊断码表放 `references/`，解析脚本放 `scripts/`，gotchas 段写易错规则，加校验循环 |
+| 编辑器接口 | [pygls](https://github.com/openlawlibrary/pygls)（820★/Apache-2.0）+ [LSP 3.17](https://github.com/microsoft/language-server-protocol) | 调研 §3 | LSP 薄适配层：`@server.feature` 注册后转发到 HTTP 内核；诊断码映射 `Diagnostic`，codeAction 的 `needsConfirmation` 对应人工审核模式；对齐 SARIF 子集（ruleId/level/physicalLocation/baseline） |
+| 端到端 demo | — | — | 用真实 Python 项目跑通「解析→查询→诊断→漂移→UI 展示→Skill 调用→编辑器查看」全链路 |
+
+---
+
+## 后续迭代（P2 及以后 · 按优先级）
+
+### P0 级（高价值、可立即启动）
+
+| 方向 | 采纳技术 | 来源 | 价值与约束 |
+|---|---|---|---|
+| 一致性守护升级 | [CodeGraph](https://github.com/colbymchenry/codegraph) 的 watcher + hash 对账 + 陈旧提示；[ast-grep](https://github.com/ast-grep/ast-grep) 的结构化定位 | 调研 §1/§8 | 把 `observed_source_hash` 粗粒度哨兵升级为「逐文件 hash 对账 + 受影响函数定位 + 显式陈旧信号」。这是相对竞品的差异点，优先工程化 |
+| 预算视图端点 | [Aider repo map](https://github.com/Aider-AI/aider) 的图排名 + personalization + token 预算二分 | 调研 §5 | 直击 token +46% 痛点（3530 vs 2424）；**排名权重必须换成语义字段**（effect 类型、义务状态、查询命中），不抄命名启发式 |
+| 语义层输出稳定 schema | [Repomix](https://github.com/yamadashy/repomix) 的 XML + 三级 inclusion | 调研 §5 | 定义 `<ailang_context>` 分区（file_summary/skeleton/contracts/effects/obligations），骨架默认给、实现按需 hydrate；**语义层绝不交给有损压缩** |
+
+### P1 级（借鉴架构 / 补强差异点）
+
+| 方向 | 采纳技术 | 来源 | 价值与约束 |
+|---|---|---|---|
+| 契约可信机制补强 | [Onus ledger](https://onus-lang.org/concepts/ledger/) 三态字段、[daiyanze/Onus](https://github.com/daiyanze/Onus) 门禁协议、[vacuity](https://github.com/KyleClouthier/vacuity) 空洞判定 | 调研 §2 | ledger 输出 `{状态,理由,位置,验证器,上次验证环境}`；`VACUOUS_CONTRACT` 两级判定 + checked/skipped/unknown 对账；修复闭环加反作弊过滤（契约是否被放宽） |
+| 跨语言稳定 symbol ID | [SCIP](https://github.com/scip-code/scip) 的 `symbol:role` 格式 | 调研 §8 | 作为语义演化历史锚点，区分「重命名/移动」与「真语义漂移」；先设计后编码，暂不引入 protobuf 绑定 |
+| 漂移可视化架构 | [Evidently](https://github.com/evidentlyai/evidently) 的 Report / Test Suite / 监控 UI 三层 | 调研 §6 | 只借架构不引库（其数值漂移算法不适用代码语义）；历史漂移累积成时间线 |
+| effect 规则外置 | [ast-grep](https://github.com/ast-grep/ast-grep) 的 YAML 规则 | 调研 §1 | 把硬编码 effect 识别 / 异常识别规则改成可读可测的规则文件；先 POC 验证子进程开销 |
+| MCP 工具层 | [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers) 双传输 | 调研 §4 | FastAPI 内核外套薄 stdio MCP 层，工具加 readOnlyHint/destructiveHint；业务逻辑零分叉 |
+| Skeleton + 按需 hydrate | [context-condenser](https://github.com/david-spies/context-condenser) / [codebones](https://github.com/creynir/codebones) | 调研 §5 | 骨架作默认上下文，新增按符号名展开的 hydrate 端点，弱模型先看骨架定位再按需展开 |
+
+### P2 级（发布与社区）
+
+| 方向 | 采纳技术 | 来源 |
+|---|---|---|
+| GitHub + Gitee 双发 | [hub-mirror-action](https://github.com/Yikun/hub-mirror-action)（712★/MIT），`static_list` 单仓镜像，`force_update` 保持 false | 调研 §7 |
+| 治理体检 | [OpenSSF Scorecard](https://github.com/ossf/scorecard)（5948★）badge + 补齐 Security-Policy / CONTRIBUTING | 调研 §7 |
+| 许可合规 | [reuse-tool](https://github.com/fsfe/reuse-tool)（602★）每文件 SPDX 头 | 调研 §7 |
+| issue 管理 | [actions/stale](https://github.com/actions/stale)（1745★）豁免 `help wanted`/`good first issue` | 调研 §7 |
+| 贡献者认可 | [all-contributors](https://github.com/all-contributors/app)（644★）+ [Contributor Covenant](https://github.com/EthicalSource/contributor_covenant) | 调研 §7 |
+
+### 明确不做 / 红线
+
+| 项目 | 原因 | 处理方式 |
+|---|---|---|
+| [Serena](https://github.com/oraios/serena) 应用主体 | GPL-3.0 会传染 MIT | 只复用 SolidLSP（MIT）或经 MCP 黑盒集成，绝不复制代码 |
+| [LLMLingua](https://github.com/microsoft/LLMLingua) 压缩语义层 | 有损、破坏义务三态与 hash 独立校验 | 只压原始源码/历史对话，绝不压语义层本体 |
+| [AlphaVerus](https://github.com/cmu-l3/alphaverus) 代码 | 仓库无 LICENSE | 仅借 Filter 阶段设计思路 |
+| [Langfuse](https://github.com/langfuse/langfuse) | NOASSERTION 非纯开源许可 | 仅竞品参照，不引入 |
+| C 作为公共底座 | 高层语义转 C 丢失；FFI 支持≠语义互通；与「不另起炉灶」冲突 | C 只作宿主语言，底座是 `SemanticIR` |
+| [LLVM IR](https://github.com/llvm/llvm-project) / [scip-clang](https://github.com/sourcegraph/scip-clang) 默认路径 | 过重、需编译数据库，与外挂轻量定位冲突 | 仅作架构参照 / 可选重精度档 |
+
+---
+
+## 验收纪律
+
+1. **外部证据不当结论**：CodeGraph 基准、Onus Haiku 14/14、Calor 9/9 都是作者自测或特定任务，不能替代 ailang 自己的 A/B。
+2. **A/B 三原则**：固定变量、换模型重测、反泄漏审计（B4/BC 教训：对照语境泄漏会造 18/20 假象）。
+3. **诚实 framing**：pytest 全绿只证明模块行为正确，不证明语义层让 AI 更准更快；小项目无腐烂 ≠ 问题不存在。
+4. **每个入口都能挂载真实代码库**：三入口 MVP 必须端到端可用，不接受"只有骨架"的占位实现。
