@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install core + dev dependencies
+        run: pip install -e '.[dev]'
+
+      - name: Run tests
+        run: python -m pytest tests/ -q
+
+  test-multilang:
+    # tree-sitter 适配器单独跑，避免 grammar 编译失败阻塞核心 CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install with multilang extras
+        run: pip install -e '.[all]'
+      - name: Run tests
+        run: python -m pytest tests/ -q
