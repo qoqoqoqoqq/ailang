@@ -75,6 +75,9 @@ class Diagnostic:
     message: str
     location: SourceLocation
     fixes: tuple[SuggestedFix, ...] = field(default_factory=tuple)
+    # 机器可读的附加字段（如漂移定位的 path / observed_hash / affected_functions）。
+    # 默认空字典：所有既有构造点无需改动，保持向后兼容。
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Enum 校验：确保传入的是合法枚举成员（防止伪造 code/severity）
@@ -92,13 +95,16 @@ class Diagnostic:
         return MissingFixHint() if self.needs_fix else None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result = {
             "code": self.code.value,
             "severity": self.severity.value,
             "message": self.message,
             "location": self.location.to_dict(),
             "fixes": [fix.to_dict() for fix in self.fixes],
         }
+        if self.metadata:
+            result["metadata"] = dict(self.metadata)
+        return result
 
     def to_json(self, *, indent: int | None = None) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)

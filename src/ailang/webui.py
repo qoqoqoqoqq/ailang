@@ -92,11 +92,12 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
         ui.button("解析项目", on_click=do_parse).classes("mt-2")
 
     def _render_drift_panel(root: Path, draft: Any) -> None:
-        """漂移检测面板：演示 ConsistencyGuard 的独立校验。"""
+        """漂移检测面板：演示逐文件账本对账 + 结构化定位。"""
         with ui.expansion("语义层漂移检测", icon="shield").classes("w-full"):
             ui.markdown(
-                "独立校验：把当前源码哈希当作观测值，语义快照用旧哈希，"
-                "即使 `update_succeeded=True` 也应报 `CONSISTENCY_DRIFT`。"
+                "独立校验：用 `per_file_observed` 逐文件账本对账，"
+                "语义快照停留在旧哈希；即使 `update_succeeded=True`，"
+                "也应精确报出变化文件与受影响函数（`CONSISTENCY_DRIFT`）。"
             )
             if not draft.functions:
                 ui.label("（无函数可演示）")
@@ -111,11 +112,19 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 source=SourceFingerprint(sample.origin, fp),
                 update_succeeded=True,
             )
-            report = ConsistencyGuard().check([snapshot], observed_source_hash=fp)
+            # 账本把该文件记为"独立重算后的新哈希"，快照仍是旧值 → 触发漂移。
+            report = ConsistencyGuard().check(
+                [snapshot], per_file_observed={sample.origin: "OBSERVED_NEW_HASH"}
+            )
             if report.has_drift:
                 ui.label("检测到漂移：").classes("text-red-500")
                 for diag in report.drifts:
                     ui.code(diag.message)
+                    meta = diag.metadata
+                    ui.label(
+                        f"定位：{meta['path']} · 受影响函数：{', '.join(meta['affected_functions'])} "
+                        f"· 信号：{meta['stale_signal']}"
+                    ).classes("text-sm")
             else:
                 ui.label("未检测到漂移").classes("text-green-500")
 

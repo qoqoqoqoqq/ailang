@@ -93,6 +93,9 @@ class DriftRequest(BaseModel):
         None, description="从当前源码独立重算的指纹；省略则用快照自报值"
     )
     snapshots: list[SnapshotInput] = Field(..., description="语义层快照列表")
+    per_file_observed: dict[str, str] | None = Field(
+        None, description="逐文件当前哈希账本（路径→独立重算哈希）；提供时按文件精确对账并定位受影响函数"
+    )
 
 
 @app.get("/health")
@@ -216,7 +219,9 @@ def check_drift(req: DriftRequest) -> dict[str, Any]:
         for s in req.snapshots
     ]
     report = ConsistencyGuard().check(
-        snapshots, observed_source_hash=req.observed_source_hash
+        snapshots,
+        observed_source_hash=req.observed_source_hash,
+        per_file_observed=req.per_file_observed,
     )
     _record("check_drift", started, ok=True)
     return {

@@ -168,6 +168,30 @@ def test_check_drift_no_drift_when_hashes_match():
     assert r.json()["has_drift"] is False
 
 
+def test_check_drift_per_file_ledger_locates_affected_functions():
+    """逐文件账本：精确指向变化文件、给出结构化 metadata，无关文件不误报。"""
+    r = client.post(
+        "/api/check-drift",
+        json={
+            "snapshots": [
+                {"function": "add", "semantic_hash": "h1", "source_path": "math.py",
+                 "source_hash": "h1", "update_succeeded": True},
+                {"function": "sub", "semantic_hash": "k1", "source_path": "util.py",
+                 "source_hash": "k1", "update_succeeded": True},
+            ],
+            "per_file_observed": {"math.py": "h2", "util.py": "k1", "readme.md": "x"},
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["has_drift"] is True
+    assert body["drift_count"] == 1
+    diag = body["diagnostics"][0]
+    assert diag["metadata"]["path"] == "math.py"
+    assert diag["metadata"]["affected_functions"] == ["add"]
+    assert diag["metadata"]["stale_signal"] == "update_reported_success_but_drifted"
+
+
 def test_openapi_contract_available():
     r = client.get("/openapi.json")
     assert r.status_code == 200
