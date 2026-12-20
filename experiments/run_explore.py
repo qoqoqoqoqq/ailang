@@ -20,7 +20,9 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from experiments.explore_tasks import EXPLORE_TASKS, judge_explore
-from experiments.semantic_layer import render_bare_list, render_compact
+from experiments.semantic_layer import (
+    render_api_doc, render_bare_list, render_compact,
+)
 
 
 def main() -> int:
@@ -32,6 +34,9 @@ def main() -> int:
     parser.add_argument("--label", default="explore", help="结果文件名标签")
     parser.add_argument("--thinking", default="disabled", choices=("disabled", "enabled"))
     parser.add_argument("--rounds", type=int, default=1, help="重复轮数（轮与轮回答可区分）")
+    parser.add_argument("--groups", default="A,B2,B",
+                        help="实验组，逗号分隔：A/B2/B/B4/BC（B4=普通 API 文档对照，"
+                             "BC=反泄漏语义层）")
     args = parser.parse_args()
 
     client, model = make_client()
@@ -39,8 +44,12 @@ def main() -> int:
         model = args.model
 
     layer = render_compact()
+    layer_clean = render_compact(clean_descriptions=True)
     bare = render_bare_list()
-    print(f"[explore] model={model} tasks={len(EXPLORE_TASKS)} rounds={args.rounds} groups=A/B2/B")
+    apidoc = render_api_doc()
+    groups = tuple(g.strip().upper() for g in args.groups.split(",") if g.strip())
+    print(f"[explore] model={model} tasks={len(EXPLORE_TASKS)} rounds={args.rounds} "
+          f"groups={'/'.join(groups)}")
 
     @dataclass
     class _Raw:
@@ -71,12 +80,13 @@ def main() -> int:
     results: list[_Raw] = []
     for rnd in range(1, args.rounds + 1):
         for task in EXPLORE_TASKS:
-            for group in ("A", "B2", "B"):
-                sem = {"A": None, "B2": bare, "B": layer}[group]
+            for group in groups:
                 prefix = {
                     "A": "项目：tg-search（Telegram 搜索引擎，Python）。以下问题需要你凭对该类项目的常识推理定位；你无法看到源码，请给出最可能的答案并说明推理。",
                     "B2": "项目：tg-search（Telegram 搜索引擎，Python）。该项目符号索引：\n" + bare,
                     "B": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer,
+                    "B4": "项目：tg-search（Telegram 搜索引擎，Python）。该项目 API 文档（函数签名与描述）：\n" + apidoc,
+                    "BC": "项目：tg-search（Telegram 搜索引擎，Python）。该项目语义层：\n" + layer_clean,
                 }[group]
                 prompt = f"{prefix}\n\n问题：{task.question}"
                 started = time.monotonic()
@@ -110,6 +120,8 @@ def main() -> int:
     from experiments.runtime import save_results
     path = save_results(results, args.label, layer_stats={
         "compact_chars": len(layer), "bare_chars": len(bare),
+        "apidoc_chars": len(apidoc), "layer_clean_chars": len(layer_clean),
+        "groups": list(groups),
         "task_set": "explore-v1", "thinking": args.thinking,
         "rounds": args.rounds,
     })

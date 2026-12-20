@@ -197,16 +197,24 @@ def build_task_view() -> TaskView:
     return TaskView([SemanticUnit(name, tags) for name, tags in _TAGS.items()])
 
 
-def render_compact() -> str:
-    """给 AI 读的紧凑语义层：签名 + effect + 依赖 + 任务切片。"""
+def render_compact(clean_descriptions: bool = False) -> str:
+    """给 AI 读的紧凑语义层：签名 + effect + 依赖 + 任务切片。
+
+    clean_descriptions=True（2026-12-20 反泄漏修正）：用中性描述替换
+    _SIGNATURES 中含答案结论的 desc（"429 限流异常（PhoneAiError 子类）"等）。
+    历史实验的 B 组因这些描述泄漏，E2/E7 满分被模型逐字引用 desc 文本证实为
+    泄漏所致，非语义层机制贡献。B-clean 组用本参数测真实净贡献。
+    """
     ir = build_ir()
     index = build_query_index()
     view = build_task_view()
+    neutral = _api_doc_neutral_desc()
     lines = ["[ailang semantic layer] compact; source=app/services/phone_ai.py"]
     for name, _params, _effects, desc in _SIGNATURES:
         compact = CompactSyntax.encode(ir.get(name))  # type: ignore[arg-type]
         deps = ",".join(_DEPENDENCIES.get(name, []))
-        lines.append(f"{compact} | {desc}" + (f" | calls:{deps}" if deps else ""))
+        shown_desc = neutral.get(name, desc) if clean_descriptions else desc
+        lines.append(f"{compact} | {shown_desc}" + (f" | calls:{deps}" if deps else ""))
     for view_name in sorted(_VIEW_TAGS):
         units = view.load(TaskContext(view_name, _VIEW_TAGS[view_name]))
         names = ",".join(u.name for u in units)
@@ -235,3 +243,37 @@ def render_bare_list() -> str:
     """
     names = [name for name, _p, _e, _d in _SIGNATURES]
     return "[ailang bare symbol list] symbols defined in app/services/phone_ai.py:\n" + "\n".join(names)
+
+
+def _api_doc_neutral_desc() -> dict[str, str]:
+    """答案结论性描述的脱敏映射（E2/E7 的异常类型/继承/429/配额结论）。
+
+    这些词出现在 _SIGNATURES 的 desc 里，模型在 B 组答案中逐字引用它们
+    （"语义层标注为 RateLimited 子类"），证明历史 E2/E7 满分来自描述泄漏。
+    """
+    return {
+        "PhoneAiRateLimited": "网关侧异常类型",
+        "CloudAiBudgetExhausted": "云端资源相关异常类型",
+        "classify_channel": "频道分类公开入口",
+        "make_key": "缓存键生成",
+        "RATE_LIMIT_COOLDOWN_SEC": "时间相关常量",
+        "ai_judgment_cache": "AI 判断结果存储资源",
+    }
+
+
+def render_api_doc() -> str:
+    """B4 对照组（2026-12-20）：普通 API 文档——同等符号集 + 签名 + docstring 描述，
+    但**刻意去掉语义层特有的信息**：effect 标注、calls: 依赖、contract[...] 三态、
+    view[...] 任务切片。
+
+    用途：区分"语义层特有信息"与"任何结构化上下文都行"。
+    - B4 − B2 = 函数签名/描述带来的增量（普通文档价值）；
+    - B − B4 = 语义层特有信息（effect/依赖/契约/视图）的净贡献。
+    若 B4 ≈ B，则 ailang 相对普通 API 文档没有差异化证据；
+    若 B4 < B，才证明语义层机制确实带来额外价值。
+    """
+    neutral = _api_doc_neutral_desc()
+    lines = ["[project API doc] app/services/phone_ai.py — function signatures and descriptions"]
+    for name, params, _effects, desc in _SIGNATURES:
+        lines.append(f"{name}({', '.join(params)}) — {neutral.get(name, desc)}")
+    return "\n".join(lines)
