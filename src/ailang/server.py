@@ -141,6 +141,10 @@ class SchemaRequest(BaseModel):
     hydrate: str | None = Field(
         None, description="Fully expand semantics by function name (returns <hydrated_function>); inclusion is ignored when provided"
     )
+    max_functions: int | None = Field(
+        None, ge=1,
+        description="Cap the context to the top-N functions by semantic rank (same ranking as /api/budget); avoids exploding context on large projects",
+    )
 
 
 class SymbolsRequest(BaseModel):
@@ -389,9 +393,21 @@ def schema(req: SchemaRequest) -> dict[str, Any]:
     except ValueError as exc:
         _record("schema", started, ok=False, error_code="INVALID_INCLUSION")
         raise HTTPException(400, f"invalid inclusion: {req.inclusion!r}")
-    xml = render_context(draft, inclusion=level)
+    total = len(draft.functions)
+    try:
+        xml = render_context(draft, inclusion=level, max_functions=req.max_functions)
+    except ValueError as exc:
+        _record("schema", started, ok=False, error_code="INVALID_MAX_FUNCTIONS")
+        raise HTTPException(400, str(exc))
+    selected = min(req.max_functions, total) if req.max_functions is not None else total
     _record("schema", started, ok=True)
-    return {"mode": "context", "inclusion": level.value, "xml": xml}
+    return {
+        "mode": "context",
+        "inclusion": level.value,
+        "xml": xml,
+        "total_functions": total,
+        "selected_functions": selected,
+    }
 
 
 @app.post("/api/symbols")

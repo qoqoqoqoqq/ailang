@@ -254,6 +254,29 @@ def test_schema_endpoint_rejects_invalid_inclusion(sample_project):
     assert r.status_code == 400
 
 
+def test_schema_endpoint_max_functions_caps_xml(sample_project):
+    """schema 端点按 max_functions 裁剪，并暴露 selected/total 计数。"""
+    client.post("/api/parse", json={"root": sample_project})
+    full = client.post("/api/schema", json={"root": sample_project, "inclusion": "minimal"})
+    capped = client.post(
+        "/api/schema",
+        json={"root": sample_project, "inclusion": "minimal", "max_functions": 1},
+    )
+    assert capped.status_code == 200
+    body = capped.json()
+    assert body["total_functions"] == 2
+    assert body["selected_functions"] == 1
+    assert body["xml"].count("<function ") == 1
+    assert len(body["xml"]) < len(full.json()["xml"])
+
+
+def test_schema_endpoint_rejects_invalid_max_functions(sample_project):
+    client.post("/api/parse", json={"root": sample_project})
+    assert client.post(
+        "/api/schema", json={"root": sample_project, "max_functions": 0}
+    ).status_code == 422
+
+
 def test_openapi_contract_available():
     r = client.get("/openapi.json")
     assert r.status_code == 200

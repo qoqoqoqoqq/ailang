@@ -252,7 +252,7 @@ python experiments/export_telemetry.py -o my-metrics.json   # review before deci
 ## Development
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 490 tests
+.venv/bin/python -m pytest tests/ -q          # 494 tests
 .venv/bin/python -m pytest tests/ -q --cov=ailang  # 18 modules
 ```
 

@@ -41,7 +41,7 @@
 |---|---|---|---|
 | 一致性守护升级 ✅ 已完成 | [CodeGraph](https://github.com/colbymchenry/codegraph) 的 watcher + hash 对账 + 陈旧提示；[ast-grep](https://github.com/ast-grep/ast-grep) 的结构化定位 | 调研 §1/§8 | 已把 `observed_source_hash` 粗粒度哨兵升级为「逐文件 `per_file_observed` 账本对账 + 受影响函数定位 + 陈旧信号」。`check()` 新增可选 `per_file_observed`，旧调用完全兼容；诊断带 machine-readable `metadata`（path/observed_hash/recorded_hash/affected_functions/stale_signal）。`/api/check-drift` 与 Web UI 已接入。区分无关文件正常演化不误报。2026-12-20 |
 | 预算视图端点 ✅ 已完成 | [Aider repo map](https://github.com/Aider-AI/aider) 的图排名 + personalization + token 预算二分 | 调研 §5 | `src/ailang/budget.py` 实现语义字段打分（effect 权重 / 义务状态 / 查询命中，可解释 reasons）+ 预算内贪心选择（绝不突破预算）+ `POST /api/budget`（query 命中与 `/api/query` 同口径）。不抄命名启发式。2026-12-20 |
-| 语义层输出稳定 schema ✅ 已完成 | [Repomix](https://github.com/yamadashy/repomix) 的 XML + 三级 inclusion | 调研 §5 | `src/ailang/schema.py` 实现 `<ailang_context>` 固定五分区（file_summary/skeleton/effects/contracts/obligations）、三级 inclusion、按函数名 `hydrate_function` 展开；骨架默认给、实现体不内联、语义字段无损；`POST /api/schema` 接入。2026-12-20 |
+| 语义层输出稳定 schema ✅ 已完成 | [Repomix](https://github.com/yamadashy/repomix) 的 XML + 三级 inclusion | 调研 §5 | `src/ailang/schema.py` 实现 `<ailang_context>` 固定五分区（file_summary/skeleton/effects/contracts/obligations）、三级 inclusion、按函数名 `hydrate_function` 展开；骨架默认给、实现体不内联、语义字段无损；`POST /api/schema` 接入。2026-12-20。**2026-12-22 增强**：`render_context` / `POST /api/schema` 新增 `max_functions`（复用 `/api/budget` 语义排名裁剪 top-N，响应附 `total_functions`/`selected_functions`），解决大项目 minimal 仍输出 ~190k token 的问题；已知边界：语义层 JSON 不承载契约/义务，`<contracts>`/`<obligations>` 分区仍为空。 |
 
 ### P1 级（借鉴架构 / 补强差异点）✅ 全部完成（2026-12-20）
 

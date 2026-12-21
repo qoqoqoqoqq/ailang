@@ -138,6 +138,45 @@ def test_hydrate_unknown_function_raises():
         hydrate_function(_project(_fn("foo")), "missing")
 
 
+def test_render_context_max_functions_selects_top_by_semantic_rank():
+    """max_functions caps the skeleton by semantic rank (not source order)."""
+    low = _fn("low_effect", effects=("parse",), origin="a.py")
+    high = _fn("high_effect", effects=("network", "database"), origin="b.py")
+    mid = _fn("mid_effect", effects=("cache",), origin="c.py")
+    other = _fn("other", effects=("read_file",), origin="d.py")
+    project = _project(low, high, mid, other)
+
+    xml = render_context(project, inclusion=InclusionLevel.MINIMAL, max_functions=2)
+
+    assert 'name="high_effect"' in xml
+    assert 'name="other"' in xml          # read_file(15) > cache(10) > parse(5)
+    assert 'name="mid_effect"' not in xml
+    assert 'name="low_effect"' not in xml
+    assert xml.count("<function ") == 2
+
+
+def test_render_context_max_functions_caps_all_sections():
+    """max_functions also limits the effects/contracts/obligations sections."""
+    a = _fn("a", effects=("network",))
+    b = _fn("b", effects=("database",))
+    c = _fn("c", effects=("parse",))
+    obligations = {"a": (Obligation("p", ObligationState.PROVED),)}
+    contracts = {"a": ("x >= 0",)}
+    xml = render_context(
+        _project(c, b, a),
+        inclusion=InclusionLevel.FULL,
+        max_functions=2,
+        contracts=contracts,
+        obligations=obligations,
+    )
+    assert 'name="a"' in xml and 'name="b"' in xml
+    assert 'name="c"' not in xml
+    # Each section independently excludes c; contracts/obligations only for a.
+    for tag in ("skeleton", "effects", "contracts", "obligations"):
+        section = xml.split(f"<{tag}>", 1)[1].split(f"</{tag}>", 1)[0] if f"<{tag}>" in xml else ""
+        assert 'name="c"' not in section
+
+
 def test_no_implementation_body_inlined():
     xml = render_context(_project(_fn("compute")), inclusion=InclusionLevel.FULL)
     assert "return" not in xml

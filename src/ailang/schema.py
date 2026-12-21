@@ -200,17 +200,34 @@ def render_context(
     inclusion: InclusionLevel | str = InclusionLevel.STANDARD,
     contracts: Mapping[str, Any] | None = None,
     obligations: Mapping[str, Any] | None = None,
+    max_functions: int | None = None,
 ) -> str:
     """Render ProjectDraft / FunctionDraft / SemanticIR into a stable XML context.
 
     ``contracts``: ``{function name: (contract text, ...)}``; ``obligations``:
     ``{function name: (Obligation, ...)}``. Both default to empty; semantic
     fields are emitted as-is, uncompressed.
+    ``max_functions``: when given (≥1), keep only the top-N functions ranked by
+    semantic fields (same ranking as ``/api/budget``) across every section.
     """
     level = _level(inclusion)
     contracts = contracts or {}
     obligations = obligations or {}
     fns, root, scanned, errors = _normalize(source)
+
+    if max_functions is not None:
+        if max_functions < 1:
+            raise ValueError("max_functions must be >= 1")
+        from .budget import rank_functions
+
+        # rank_functions accepts IRFunction; _Fn is schema-internal and carries
+        # the same name/params/effects needed for semantic ranking.
+        rankable = [IRFunction(f.name, list(f.params), list(f.effects)) for f in fns]
+        keep = {
+            item.name
+            for item in rank_functions(rankable, obligations=obligations)[:max_functions]
+        }
+        fns = tuple(fn for fn in fns if fn.name in keep)
 
     ctx = ET.Element("ailang_context", {"schema_version": "1"})
 
