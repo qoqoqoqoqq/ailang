@@ -1,0 +1,19 @@
+{
+  "skill": "ailang",
+  "note": "Trigger-rate eval for the ailang SKILL.md description. Each item is a user prompt with an expected load decision. Blind comparators see only the description text, never which version or the expected label.",
+  "items": [
+    {"id": "P1", "kind": "positive", "prompt": "帮我审计一下这个代码库，看看有哪些安全风险和可疑的调用"},
+    {"id": "P2", "kind": "positive", "prompt": "I need to review a codebase I have never seen before. Map out the functions and who calls what before I touch anything."},
+    {"id": "P3", "kind": "positive", "prompt": "接手了一个陌生的 Python 项目，先帮我梳理一下结构和调用关系"},
+    {"id": "P4", "kind": "positive", "prompt": "这段代码里哪些函数有网络副作用？谁调用了 requests 相关的东西？"},
+    {"id": "P5", "kind": "positive", "prompt": "audit this PR for me — I want to understand the side effects and dependency edges before approving"},
+    {"id": "P6", "kind": "positive", "prompt": "语义层是不是跟源码对不上了？检查一下有没有漂移，并给出修复建议"},
+    {"id": "P7", "kind": "positive", "prompt": "大项目上下文放不下，给我一个按 token 预算裁剪的函数清单，再按需展开某个函数"},
+    {"id": "P8", "kind": "positive", "prompt": "which functions have network effects? turn the diagnostic codes into fix actions"},
+    {"id": "N1", "kind": "negative", "prompt": "帮我写一段营销邮件文案，宣传我们的新产品"},
+    {"id": "N2", "kind": "negative", "prompt": "这个登录按钮的文案不太好，给我几个更好的 CTA 说法"},
+    {"id": "N3", "kind": "negative", "prompt": "修一个已知 bug：用户说点击提交后返回 500，堆栈在 app/views.py:42"},
+    {"id": "N4", "kind": "negative", "prompt": "帮我把这段 Python 代码从列表推导改成普通循环，纯风格问题"},
+    {"id": "B1", "kind": "boundary", "prompt": "给这个页面做一次安全审计，重点看有没有注入漏洞"}
+  ]
+}
