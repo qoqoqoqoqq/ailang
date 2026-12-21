@@ -31,6 +31,34 @@ Request: `{"root": null, "observed_source_hash": "sha256...", "snapshots": [{fun
 - `observed_source_hash` is a hash **independently recomputed** from the current source; if omitted, the snapshot's self-reported value is used (weak verification)
 - Response: `{"has_drift":bool, "drift_count":N, "diagnostics":[{code, severity, message, location, fixes}]}`
 
+## POST /api/budget
+
+Token-budgeted, ranked compact function map. Ranking uses semantic fields (effect weights,
+obligation risk, query-hit bonus) with explainable `reasons`; selection is greedy and **never
+exceeds** the budget (token estimate = chars // 4).
+Request:
+```json
+{"root": null, "budget": 800, "query": {"field": "effects", "op": "contains", "value": "network"}}
+```
+- `budget` is required (int ≥ 0); `root` omitted → most recent parsed draft.
+- `query` is optional; matched functions get a ranking bonus (+15). Same field/op as `/api/query`.
+- Response: `{"budget":N, "estimated_tokens":N, "total_score":N, "selected":[{name, score, reasons:[str], token_cost:N, text:"name|params|effects"}]}`.
+
+## POST /api/schema
+
+Stable XML semantic context (`<ailang_context schema_version="1">`) with three inclusion levels,
+or a single fully expanded function. Semantics are lossless (no truncation/summarization; no
+implementation bodies inlined).
+Request:
+```json
+{"root": null, "inclusion": "minimal", "hydrate": null}
+```
+- `inclusion` ∈ `minimal` (file_summary + skeleton, cheapest) | `standard` (+ effects + contracts) | `full` (+ obligations); default `standard`.
+- `hydrate` is a function name; when given it overrides `inclusion` and returns that one function expanded.
+- `max_functions` (int ≥ 1, optional): cap the context to the top-N functions by semantic rank (same ranking as `/api/budget`); **use this on large projects** — without it, even `minimal` emits the entire skeleton (~190k tokens for 1035 functions).
+- Response (context): `{"mode":"context", "inclusion":"...", "xml":"...", "total_functions":N, "selected_functions":N}`; (hydrate): `{"mode":"hydrate", "function":"...", "xml":"..."}`.
+- Known limitation: the HTTP endpoint does not currently populate the `<contracts>` / `<obligations>` sections (they are empty in the response). Use `POST /api/ledger` for real contract logic.
+
 ## POST /api/symbols
 
 Classify two symbol-set versions (zero logic divergence).

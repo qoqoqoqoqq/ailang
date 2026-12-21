@@ -32,6 +32,22 @@ Source: `src/ailang/diagnostics.py::DiagnosticCode` (stable, machine-readable er
 | `RUNTIME_CHECK` | Runtime-checked (may carry uncertainty) |
 | `ASSUMED` | Assumed only (rejected in strict mode; WARNING in lenient mode) |
 
+## Snapshot format (used by `check-drift` / `drift-report`)
+
+A snapshot file consumed by `check-drift --snapshot` may be either a plain JSON list of
+snapshot objects, or an object wrapper:
+
+```json
+{"observed_source_hash": "sha256...",
+ "snapshots": [{"function": "f", "semantic_hash": "sha256...",
+                "source_path": "src/f.py", "source_hash": "sha256...",
+                "update_succeeded": true}]}
+```
+
+- `semantic_hash` / `source_hash` are hashes the semantic layer recorded; `observed_source_hash`
+  should be independently recomputed from the current source (self-reported values are weak).
+- For the full request/response contract see `references/api-contract.md` (`POST /api/check-drift`).
+
 ## Anti-self-deception notes
 
 - Hitting a diagnostic code at character level ≠ a real fix. For example, `CONSISTENCY_DRIFT` only says "it drifted" without saying whether the contract is stale, a dependency is missing, or a symbol was renamed.

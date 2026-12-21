@@ -1,6 +1,6 @@
 ---
 name: ailang
-description: Parse, query, and diagnose the attachable semantic layer of a codebase (effects, dependencies, three-state obligations, drift detection). Load this skill when an agent needs to quickly understand the function structure, call dependencies, or side effects of an unfamiliar Python/TS/Rust/Go/C project, or needs to check whether the semantic layer is rotting as the code evolves. Also use it to turn ailang diagnostic codes into actionable fix recommendations.
+description: Parse, query, and diagnose the attachable semantic layer of a codebase (effects, dependencies, three-state obligations, drift detection), and deliver it under a token budget (ranked compact map, minimal/standard/full XML context, on-demand hydrate). Load this skill when an agent needs to quickly understand the function structure, call dependencies, or side effects of an unfamiliar Python/TS/Rust/Go/C project, needs to check whether the semantic layer is rotting as the code evolves, or needs a token-budgeted / task-relevant slice of a large codebase instead of the full semantic layer. Also use it to turn ailang diagnostic codes into actionable fix recommendations.
 ---
 
 # ailang Semantic Layer Skill
@@ -17,6 +17,7 @@ AI as the first reader: use structured semantics (instead of raw source reading)
 - Inspecting externalized effect rules, or inferring an effect category from a call name (use `effect-rules`)
 - Producing a drift timeline / SARIF report / reproducible assertions (use `drift-report`, more complete than `check-drift`)
 - Running a trust reconciliation after contract changes, so a "fix" cannot quietly weaken contracts (use `ledger`)
+- **Keeping context small on a large codebase**: get a ranked, token-budgeted compact function map (`budget`) or a minimal XML skeleton, then expand only the functions you actually need (`schema --hydrate`). Use this instead of dumping the full semantic layer — the full layer is known to inflate token usage by ~46% in experiments.
 
 ## Prerequisites
 
@@ -26,6 +27,26 @@ ailang-server --host 127.0.0.1 --port 8765
 ```
 Override the kernel address with the environment variable `AILANG_KERNEL_URL`.
 
+**First, verify the kernel is reachable** before any other command:
+```bash
+python scripts/ailang.py status   # expect {"status": "ok", ...}
+```
+
+### Troubleshooting
+
+- `cannot reach ... start it with ailang-server` → start the kernel with the command above, or fix `AILANG_KERNEL_URL` if it points at the wrong host/port.
+- HTTP `400 not a directory: ...` on `parse` of a Windows path → path-style mismatch. The CLI converts `C:\foo` to `/mnt/c/foo` by default (WSL kernel). If your kernel runs natively on Windows, set `AILANG_KERNEL_PATH_STYLE=windows` to disable conversion.
+- Port already in use → pick another port, e.g. `ailang-server --port 8766` and set `AILANG_KERNEL_URL=http://127.0.0.1:8766`.
+
+### Other entry points (same kernel, no logic forks)
+
+The HTTP kernel has three adapters; this skill is the Agent-Skill adapter. Choose by context:
+- **MCP clients** (preferred when your client supports MCP — avoids shelling out to this CLI): `ailang-mcp` is a stdio JSON-RPC 2.0 server exposing four read-only tools `parse / query / schema / budget`. Configure your client to launch `ailang-mcp` and call those tools directly.
+- **Local Web UI**: `ailang-server --ui` then open `http://127.0.0.1:8765/gui/` to parse a project and view the function table / drift panel / ledger panel.
+- **Editor LSP**: `ailang-lsp` (stdio) shows the semantic skeleton on hover.
+
+Note: `contracts` / `obligations` are **not** available through the HTTP kernel or MCP — the semantic-layer JSON does not carry them. For contract logic use `ledger` (step 9) or the Python library API (see "Capability boundary"). `ContractEnricher` (LLM-based contract enrichment) is an unimplemented extension point.
+
 ## Workflow
 
 1. **Parse the project** (one-time):
@@ -33,23 +54,44 @@ Override the kernel address with the environment variable `AILANG_KERNEL_URL`.
    python scripts/ailang.py parse /absolute/path/to/project
    ```
    You get a function list (with params, dependency edges, effect hints). Polyglot projects are dispatched automatically by file extension.
+   Windows paths such as `C:\repo\app` are auto-converted to `/mnt/c/repo/app` for the WSL kernel (see Troubleshooting).
 
-2. **Structured queries** (avoid blind grep-style search):
+2. **Read the semantic layer on a budget (DEFAULT for large projects).** Do NOT dump the full
+   layer into context — experiments measured ~46% more tokens for no accuracy gain over a
+   bare symbol list. Use the two ranking/inclusion tools instead:
+   ```bash
+   # (a) ranked compact map: only the highest-value functions that fit the budget
+   python scripts/ailang.py budget --budget 800 --query '{"field":"effects","op":"contains","value":"network"}'
+   # (b) stable XML skeleton: ALWAYS cap on large projects (--max-functions), or hydrate one function
+   python scripts/ailang.py schema --inclusion minimal --max-functions 40   # capped skeleton
+   python scripts/ailang.py schema --hydrate <function_name>      # expand ONE function on demand
+   ```
+   Discipline:
+   - **Large projects (hundreds of functions): use `budget` only, or `schema --max-functions N`.** `schema` context mode without a cap emits the *entire* skeleton: on a 1035-function project even `minimal` is ~770 KB (~190k tokens) and `standard` ~830 KB. `minimal` only drops the contracts/obligations sections — it does **not** limit project size. Never run uncapped `schema` on a large project.
+   - Start with `budget` (suggested 800–1500 tokens); use capped `schema` only when you need the XML skeleton form. Never default to `full`.
+   - Add `--query` to bias ranking toward the current task (matched functions get a bonus; output carries explainable `reasons`).
+   - Only call `schema --hydrate <fn>` when you actually need one function's full semantics.
+   - `budget` `estimated_tokens` is a hard cap (chars // 4); `schema --max-functions` keeps the top-N by the same semantic ranking and reports `total_functions` / `selected_functions` in `--json` mode. `schema` prints plain XML to save escaping overhead (use `--json` for the full response).
+   - Note: the HTTP `/api/schema` does not yet populate the `<contracts>` / `<obligations>` sections (they are empty in the response); hydrate still returns skeleton + effects. For real contract logic use `ledger` (step 9) or the library API (see "Capability boundary").
+
+3. **Structured queries** (avoid blind grep-style search):
    ```bash
    python scripts/ailang.py query --field dependencies --op contains --value helper
    python scripts/ailang.py query --field effects --op contains --value network
    ```
    Supports `field = function_name | dependencies | effects`, `op = equals | contains`.
 
-3. **Drift detection** (is the semantic layer rotting):
+4. **Drift detection** (is the semantic layer rotting):
    ```bash
    python scripts/ailang.py check-drift --snapshot snapshot.json
    ```
-   See `references/diagnostic-codes.md` for the snapshot format.
+   The snapshot file may be a plain list of snapshot objects, or an object
+   `{"observed_source_hash": "...", "snapshots": [...]}`. See
+   `references/api-contract.md` (`POST /api/check-drift`) for the exact format.
 
-4. **Fix according to diagnostics**: read `references/diagnostic-codes.md` and take the action matching each diagnostic code.
+5. **Fix according to diagnostics**: read `references/diagnostic-codes.md` and take the action matching each diagnostic code.
 
-5. **Symbol change classification**: compare two symbol sets (arrays or `{id: fingerprint_tokens}`):
+6. **Symbol change classification**: compare two symbol sets (arrays or `{id: fingerprint_tokens}`):
    ```bash
    python scripts/ailang.py symbols --before @before.json --after @after.json
    ```
@@ -57,30 +99,60 @@ Override the kernel address with the environment variable `AILANG_KERNEL_URL`.
    can only be detected when fingerprint tokens are included in the sets; a plain
    `list[id]` can only detect moved / added / removed.
 
-6. **Effect rules**: inspect the externalized rules (`rules/effects.yaml`), or match by call name:
+7. **Effect rules**: inspect the externalized rules, or match by call name:
    ```bash
    python scripts/ailang.py effect-rules
    python scripts/ailang.py effect-rules --match requests.get
    ```
-   Returns `{call_name, effects}`; consistent with the effect inference used at parse time.
+   The rule table lives in the kernel repository (`rules/effects.yaml`) and is served
+   by `GET /api/effect-rules` as parsed JSON; this command requires the kernel online
+   and the plugin package does not carry a local copy. Returns `{call_name, effects}`;
+   consistent with the effect inference used at parse time.
 
-7. **Drift report**: generate a report + assertions + timeline + SARIF (adds timeline and SARIF on top of `check-drift`):
+8. **Drift report**: generate a report + assertions + timeline + SARIF (adds timeline and SARIF on top of `check-drift`):
    ```bash
    python scripts/ailang.py drift-report --snapshots @snapshots.json \
        --observed-source-hash <sha256> --max-drifts 0
    ```
-   `--snapshots` takes a snapshot list; `--per-file-observed` accepts per-file current hashes for precise reconciliation;
+   `--snapshots` takes a JSON **array** of snapshot objects (`@file` or inline); an object wrapper
+   `{"observed_source_hash": ..., "snapshots": [...]}` is also accepted. `--per-file-observed` accepts per-file current hashes for precise reconciliation;
    by default any drift fails the check, and `--no-fail-on-any-drift` disables that.
    Returns `{report, suite, timeline_markdown, sarif}`.
 
-8. **Contract trust reconciliation**: check three-state obligations and vacuousness, and detect contract weakening when `before` is provided:
+9. **Contract trust reconciliation**: check three-state obligations and vacuousness, and detect contract weakening when `before` is provided:
    ```bash
    python scripts/ailang.py ledger --contract @contract.json \
        --verifier-environments @envs.json --before @before.json
    ```
    `contract` looks like `{"function": "f", "obligations": [{"name": "post", "state": "proved"}]}`;
-   `state` ∈ `proved|runtime_check|assumed`, and `null` in `verifier_environments` means skipped.
-   Strict mode is the default; disable it with `--no-strict`. Returns `{ledger, diagnostics}`.
+    `state` ∈ `proved|runtime_check|assumed`, and `null` in `verifier_environments` means skipped.
+    Strict mode is the default; disable it with `--no-strict`. Returns `{ledger, diagnostics}`.
+
+   **Two orthogonal three-state systems — do not confuse them:** the ledger states
+   (`checked/skipped/unknown`) are decided solely by `verifier_environments` (a string value →
+   `checked`, `null` → `skipped`, missing → `unknown`); they do **not** read the obligation's
+   declared `state`. An obligation declared `assumed` but with a verifier env will show
+   `state: checked` in the ledger while `CONTRACT_UNTRUSTED` is still reported separately —
+   this is by design (declared states cannot pass as evidence). Never read `assumed + checked`
+   as "verified".
+
+## Capability boundary (what the skill does NOT expose)
+
+This CLI covers the HTTP kernel endpoints. Some ailang capabilities are **Python library APIs
+only** (no HTTP endpoint, no skill command) — they are available when working inside a Python
+process with `pip install -e .`, not through this skill. If you need one of them, call the
+library directly and tell the user it requires the Python package:
+
+- `contracts.py` — function-level contract verification + auto-repair loop (`ContractVerifier().repair(...)`). Distinct from `ledger` (which uses `trust.py` three-state obligations).
+- `trust.py` — `TrustChecker` three-state obligation trust check (the `ledger` command surfaces its reconciliation; the raw checker is library-only).
+- `constraints.py` — compile semantic-layer output constraints to JSON Schema / regex and validate (semantic layer only, never host code).
+- `uncertainty.py` — confidence markers bound to obligation states + human review queue.
+- `taskview.py` — task-conditioned slices of semantic units by tags (experiments use it to inject ~400-char task-relevant context; no HTTP entry yet).
+- `history.py` — semantic evolution history (decision versions and rationale).
+- `tokenopt.py` — `CompactSyntax` compact encoding (also surfaced via `budget` output `text`) and `Renderer` human-review pretty rendering.
+- `crosslang.py` — `SemanticIR.emit()` multi-host signature stubs and `supports()` platform checks.
+
+When a task genuinely needs one of these, use the Python API; do not claim the skill exposes it.
 
 ## Anti-self-deception checklist (must follow)
 
@@ -93,4 +165,4 @@ Override the kernel address with the environment variable `AILANG_KERNEL_URL`.
 
 - `scripts/ailang.py`: command-line wrapper around the kernel (stdlib urllib, no extra dependencies)
 - `references/diagnostic-codes.md`: diagnostic codes, severities, and the matching fix actions
-- `references/api-contract.md`: HTTP endpoints and request/response formats
+- `references/api-contract.md`: HTTP endpoints and request/response formats (includes `POST /api/budget` and `POST /api/schema`)
