@@ -205,7 +205,7 @@ assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 | Scenario | Conclusion | Key numbers |
 |---|---|---|
 | Exploration / blind localization | ✅ Preliminary positive, reproduced across models | A 0% → B2 55–80% → B/BC ~100%; after anti-leak measures, beats plain API docs by +6(ds)/+3(glm) |
-| Multi-turn exploration speed | ⚠️ Partially holds, at a cost | Average turns 3.4→2.4 (−29%), but tokens 2424→3530 (+46%) |
+| Multi-turn exploration speed | ⚠️ Partially holds; token overhead being fixed | Average turns 3.4→2.4 (−29%); full-layer context cost +46% (2424→3530) — context-side root cause fixed 2026-12-22 with budgeted minimal + on-demand hydrate (first-turn context 465 vs 909 tokens, −49%); partial re-run shows the same directional token saving |
 | Semantic-layer decay loop | ✅ Machine backstop reliable | Machine detected 8/8 (including silent decay that self-reported success); AI fix suggestions 40/40 actionable |
 | Review with source / missing-defect tasks | ❌ No gain, slightly negative | realbugs series: bare symbol list ≥ full layer; multibugs glm-5-3-flash B 62% < A 75% |
 
@@ -224,7 +224,7 @@ This first release is experimental. The following are most needed (see `help wan
 2. **Same-weight endpoint re-judging**: complete the 8 outstanding LLM-judge re-evaluations.
 3. **Python adapter enhancements**: support more complex project structures and contract inference in the AST adapter.
 4. **Editor plugins**: VS Code / JetBrains plugins based on the HTTP/LSP interfaces.
-5. **Token cost control**: reduce the +46% token overhead (note: never hand the semantic layer to lossy compression).
+5. **Token cost control**: the context-side +46% overhead is addressed via the default-minimal / budget-top-N / on-demand-hydrate discipline (see the `ailang` skill); a full A/B re-run is still blocked by the volunteer model quota. Never hand the semantic layer to lossy compression.
 
 ## Telemetry & privacy (optional, off by default)
 

@@ -26,6 +26,7 @@ from ailang.query import FunctionRecord, ProjectIndex, Query, QueryField, QueryO
 from ailang.taskview import SemanticUnit, TaskContext, TaskView
 from ailang.tokenopt import CompactSyntax
 from ailang.trust import ContractSource, Obligation, ObligationState
+from ailang.budget import select_within_budget
 
 # ── 语义事实（由 AI 从 sample_app 源码独立提炼；不含任务答案）──────────────────
 # 每条都是"函数签名 + 副作用 + 关键行为"层面的客观描述。任务问题要求模型
@@ -232,6 +233,32 @@ def stats() -> LayerStats:
         contract_count=len(_CONTRACTS),
         obligation_count=sum(len(c.obligations) for c in _CONTRACTS),
     )
+
+
+def render_budget_nav(budget: int = 600, *, clean_descriptions: bool = True) -> str:
+    """Token-budgeted minimal navigation map (the skill's default discipline).
+
+    This is the experiment-side twin of ``/api/budget`` + ``schema --inclusion
+    minimal``: only the highest-value functions that fit ``budget`` are shown,
+    as ``CompactSyntax`` lines (name|params|effects).  Dependency edges,
+    contracts and view slices are deliberately **not** inlined -- they are
+    hydrated on demand via the ``deps`` action (see ``tool_response``), which
+    is the protocol equivalent of `schema --hydrate <fn>`.
+
+    ``clean_descriptions=True`` keeps the anti-leak guarantee (no answer
+    wording); in fact no descriptions at all are emitted, only objective
+    fields, so the map cannot leak an answer through prose.
+    """
+    ir = build_ir()
+    selection = select_within_budget(list(ir._functions.values()), budget)
+    lines = [
+        "[ailang minimal nav] source=app/services/phone_ai.py "
+        f"(budget={budget}, ranked top-{len(selection.selected)}; "
+        "use deps/query to hydrate on demand)"
+    ]
+    for item in selection.selected:
+        lines.append(item.text)
+    return "\n".join(lines)
 
 
 def render_bare_list() -> str:

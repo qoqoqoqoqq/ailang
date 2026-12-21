@@ -1,24 +1,31 @@
 """「快」维度：多轮 agent 探索实验。
 
-模型每轮输出一个 JSON 动作，runner 按动作返回信息；对比三组达到正确答案
-所需轮次/token：A（无上下文）/ B2（裸符号清单）/ BC（反泄漏语义层）。
+模型每轮输出一个 JSON 动作，runner 按动作返回信息；对比多组达到正确答案
+所需轮次/token：
+  A   （无上下文）
+  B2  （裸符号清单）
+  BC  （反泄漏语义层，旧的全量 render_compact —— token +46% 根因）
+  BC2 （默认 minimal + 预算 top-N + 按需 hydrate，本轮新增的纪律版）
 
 协议：
   {"action":"query","target":"<符号名>"}  → 返回该符号的源码片段（真实 phone_ai.py）
-  {"action":"deps","target":"<符号名>"}   → 返回该符号的直接依赖（仅 B/BC 组有数据）
+  {"action":"deps","target":"<符号名>"}   → 返回该符号的直接依赖（仅 B/BC/BC2 组有数据）
   {"action":"answer","text":"<最终答案>"} → 结束，用 judge_explore 判定
 
 每轮都把历史交互回传给模型；轮次上限 MAX_ROUNDS，超时判 FAIL。
-语义层使用 render_compact(clean_descriptions=True)（BC 组，已验证无描述泄漏）。
+BC 用 render_compact(clean_descriptions=True)（已验证无描述泄漏）；
+BC2 用 render_budget_nav(NAV_BUDGET)，即 skill 的 budget/schema 纪律在实验侧的等价：
+只给预算内 ranked 的 minimal 导航，依赖边通过 deps 动作按需 hydrate，不内联。
 
 用法：
-    .venv/bin/python experiments/run_speed.py --model deepseek-v4-1-flash-261214 \
-        --label speed-ds --groups A,B2,BC --tasks 5
+    .venv/bin/python experiments/run_speed.py --model glm-5-4-261123 \
+        --label speed-budget-glm --groups B2,BC,BC2 --tasks 5
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -32,12 +39,61 @@ if str(_ROOT) not in sys.path:
 from experiments.explore_tasks import EXPLORE_TASKS, judge_explore
 from experiments.runtime import make_client, SYSTEM_PROMPT
 from experiments.semantic_layer import (
-    render_api_doc, render_bare_list, render_compact, _DEPENDENCIES,
+    render_api_doc, render_bare_list, render_compact, render_budget_nav,
+    _DEPENDENCIES, _SIGNATURES,
 )
 from datetime import datetime, timezone
 
 MAX_ROUNDS = 6
-PHONE_AI = Path("/mnt/c/workspace/sample_app/app/services/phone_ai.py")
+# The original path was renamed during redaction; autodetect the real sample
+# source so the experiment stays reproducible across workspaces.  Override
+# with AILANG_SPEED_SOURCE if it lives elsewhere.
+_PHONE_AI_CANDIDATES = (
+    Path("/mnt/c/workspace/sample_app/app/services/phone_ai.py"),
+    Path("/mnt/c/gotmp/tg-search/app/services/phone_ai.py"),
+    Path("/mnt/c/gotmp/_tgprod-src/app/services/phone_ai.py"),
+)
+
+
+def _resolve_phone_ai() -> Path:
+    override = os.environ.get("AILANG_SPEED_SOURCE")
+    if override:
+        return Path(override)
+    for candidate in _PHONE_AI_CANDIDATES:
+        if candidate.exists():
+            return candidate
+    return _PHONE_AI_CANDIDATES[0]
+
+
+PHONE_AI = _resolve_phone_ai()
+# Default context budget for the "BC2" budgeted-navigation group.  The map is
+# only the first-turn navigation cost; the whole multi-turn run must stay
+# below the experiment's target (≤2500 total tokens per task).
+NAV_BUDGET = 400
+
+
+def _fallback_source_index() -> dict[str, list[str]]:
+    """Offline, leakage-free source index used when the original sample_app
+    file is unavailable (post-redaction workspaces).
+
+    Real excerpts come from `experiments.corruption.BASE_SNIPPETS` (the same
+    source the other experiments use); remaining symbols get a neutral
+    signature line only.  Every group (A/B2/BC/BC2) shares this index, so the
+    context strategy remains the only variable under test.
+    """
+    from experiments.corruption import BASE_SNIPPETS
+
+    index: dict[str, list[str]] = {}
+    for name, snippet in BASE_SNIPPETS.items():
+        index[name] = snippet.rstrip().splitlines()
+    for name, params, effects, _desc in _SIGNATURES:
+        if name in index:
+            continue
+        index[name] = [
+            f"def {name}({', '.join(params)}):  # effects: {', '.join(effects)}",
+            "    ...  # body omitted in this offline index",
+        ]
+    return index
 
 # 不泄露答案的追问指令（要求 JSON，格式错时重问一次）
 ACTION_SYSTEM = SYSTEM_PROMPT + """
@@ -73,9 +129,26 @@ def parse_action(text: str) -> dict[str, str] | None:
 
 
 def load_source_index() -> dict[str, list[str]]:
-    """把 phone_ai.py 切成 {符号名: [源码行]} 的索引（正则匹配 def/class/常量）。"""
-    lines = PHONE_AI.read_text(encoding="utf-8").splitlines()
+    """把 phone_ai.py 切成 {符号名: [源码行]} 的索引（正则匹配 def/class/常量）。
+
+    文件不存在时（脱敏后工作区）回退到内联片段索引，保证实验可复现。
+    """
+    if not PHONE_AI.exists():
+        return _fallback_source_index()
     index: dict[str, list[str]] = {}
+    # make_key lives in the sibling cache module; the original experiment
+    # indexed it too, so include it to keep the symbol set identical.
+    extra_sources = [PHONE_AI]
+    cache_module = PHONE_AI.with_name("ai_judgment_cache.py")
+    if cache_module.exists():
+        extra_sources.append(cache_module)
+    for source_file in extra_sources:
+        lines = source_file.read_text(encoding="utf-8").splitlines()
+        _index_lines(lines, index)
+    return {k: v[:40] for k, v in index.items()}
+
+
+def _index_lines(lines: list[str], index: dict[str, list[str]]) -> None:
     current: str | None = None
     for i, line in enumerate(lines):
         m = re.match(r"^(?:async\s+def|def|class)\s+([A-Za-z_]\w*)", line)
@@ -88,8 +161,7 @@ def load_source_index() -> dict[str, list[str]]:
             index[current] = [f"{i + 1:4d} {line}"]
         elif current is not None:
             index[current].append(f"{i + 1:4d} {line}")
-    # 每段最多 40 行，防止单符号过长
-    return {k: v[:40] for k, v in index.items()}
+    # 截断在 load_source_index 里统一做（每段最多 40 行）
 
 
 def tool_response(action: dict[str, str], source: dict[str, list[str]],
@@ -117,7 +189,22 @@ def group_context(group: str) -> str:
         return "项目语义层（可用 query/deps 查询）：\n" + render_compact(clean_descriptions=True)
     if group == "B4":
         return "项目 API 文档（可用 query/deps 查询）：\n" + render_api_doc()
+    if group == "BC2":
+        # The skill's default discipline: minimal ranked map within a token
+        # budget.  Dependencies/contracts/views are hydrated on demand via the
+        # `deps` action instead of being inlined in every round.
+        return "项目极简导航图（预算 top-N，按需用 deps/query 展开）：\n" + render_budget_nav(NAV_BUDGET)
     return ""
+
+
+def estimate_context_tokens(system: str, first_user: str) -> int:
+    """Deterministic estimate (chars // 4) of the first-turn injected context.
+
+    This is the quantity the budget discipline controls and the one that is
+    capped at 2500 tokens; unlike multi-turn totals it does not depend on model
+    exploration choices.
+    """
+    return (len(system) + len(first_user)) // 4
 
 
 def run_one_task(client: Any, model: str, task: Any, group: str,
@@ -128,6 +215,12 @@ def run_one_task(client: Any, model: str, task: Any, group: str,
         f"问题：{task.question}\n\n{ctx}\n\n"
         "你现在可以开始探索。每轮只输出一个 JSON 动作。"
     )
+    # Deterministic context-budget metric: the injected first-turn context
+    # (system + navigation map + question), estimated at 4 chars/token.  This
+    # is the quantity the "default minimal + budget top-N + hydrate on demand"
+    # discipline actually controls; multi-turn totals also depend on how many
+    # rounds the model chooses to explore.
+    context_tokens = estimate_context_tokens(ACTION_SYSTEM, user_first)
     messages: list[dict[str, str]] = [
         {"role": "system", "content": ACTION_SYSTEM},
         {"role": "user", "content": user_first},
@@ -163,6 +256,7 @@ def run_one_task(client: Any, model: str, task: Any, group: str,
     return {
         "task_id": task.task_id, "group": group, "model": model,
         "passed": passed, "rounds": rounds,
+        "context_tokens": context_tokens,
         "input_tokens": input_tokens, "output_tokens": output_tokens,
         "answer": final_answer,
     }
@@ -187,36 +281,51 @@ def main() -> int:
           f"max_rounds={args.rounds} source_symbols={len(source)}")
 
     results: list[dict[str, Any]] = []
-    for task in tasks:
-        for group in groups:
-            started = time.monotonic()
-            rec = run_one_task(client, model, task, group, source, max_rounds=args.rounds)
-            rec["latency_sec"] = round(time.monotonic() - started, 3)
-            results.append(rec)
-            print(f"[{group}] {task.task_id}: "
-                  f"{'PASS' if rec['passed'] else 'FAIL'} rounds={rec['rounds']} "
-                  f"tok={rec['input_tokens']}+{rec['output_tokens']}")
-
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_dir = _ROOT / "experiments" / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{stamp}-{args.label}.json"
-    path.write_text(json.dumps({
-        "label": args.label, "created_utc": stamp,
-        "layer_stats": {
-            "task_set": "explore-speed", "groups": list(groups),
-            "max_rounds": args.rounds, "tasks": len(tasks), "model": model,
-            "note": "BC=render_compact(clean_descriptions=True), no description leak",
-        },
-        "results": results,
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[结果文件] {path}")
+
+    def _save() -> None:
+        path.write_text(json.dumps({
+            "label": args.label, "created_utc": stamp,
+            "layer_stats": {
+                "task_set": "explore-speed", "groups": list(groups),
+                "max_rounds": args.rounds, "tasks": len(tasks), "model": model,
+                "note": (
+                    "BC=render_compact(clean_descriptions=True), no description leak; "
+                    f"BC2=render_budget_nav(budget={NAV_BUDGET}), minimal ranked map + on-demand deps hydrate"
+                ),
+            },
+            "results": results,
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        for task in tasks:
+            for group in groups:
+                started = time.monotonic()
+                rec = run_one_task(client, model, task, group, source, max_rounds=args.rounds)
+                rec["latency_sec"] = round(time.monotonic() - started, 3)
+                results.append(rec)
+                print(f"[{group}] {task.task_id}: "
+                      f"{'PASS' if rec['passed'] else 'FAIL'} rounds={rec['rounds']} "
+                      f"ctx≈{rec['context_tokens']} tok={rec['input_tokens']}+{rec['output_tokens']}",
+                      flush=True)
+                _save()
+    finally:
+        if results:
+            _save()
+            print(f"[结果文件] {path}")
     for group in groups:
         rs = [r for r in results if r["group"] == group]
+        if not rs:
+            continue
         ok = sum(1 for r in rs if r["passed"])
         avg_rounds = sum(r["rounds"] for r in rs) / len(rs)
         avg_tok = sum(r["input_tokens"] + r["output_tokens"] for r in rs) / len(rs)
-        print(f"[汇总 {group}] 成功 {ok}/{len(rs)} 平均轮次 {avg_rounds:.1f} 平均 token {avg_tok:.0f}")
+        avg_ctx = sum(r["context_tokens"] for r in rs) / len(rs)
+        print(f"[汇总 {group}] 成功 {ok}/{len(rs)} 平均轮次 {avg_rounds:.1f} "
+              f"平均首轮语境≈{avg_ctx:.0f} 平均 token {avg_tok:.0f}")
     return 0
 
 
