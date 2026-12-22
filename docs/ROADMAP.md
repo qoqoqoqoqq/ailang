@@ -29,7 +29,7 @@
 | 本地 Web UI | [NiceGUI](https://github.com/zauberzeug/nicegui)（16k★/MIT） | 调研 §6 | 纯 Python UI 直接挂现有 FastAPI 实例（官方 custom FastAPI 示例），零逻辑分叉；查看/诊断/漂移可视化，MVP 图用 [mermaid](https://github.com/mermaid-js/mermaid) 文本图 |
 | Agent Skill 包 | [agentskills 规范](https://github.com/agentskills/agentskills)（28k★） | 调研 §4 | 标准 `SKILL.md`（YAML frontmatter name/description + 渐进披露），schema/诊断码表放 `references/`，解析脚本放 `scripts/`，gotchas 段写易错规则，加校验循环 |
 | 编辑器接口 | [pygls](https://github.com/openlawlibrary/pygls)（820★/Apache-2.0）+ [LSP 3.17](https://github.com/microsoft/language-server-protocol) | 调研 §3 | LSP 薄适配层：`@server.feature` 注册后转发到 HTTP 内核；诊断码映射 `Diagnostic`，codeAction 的 `needsConfirmation` 对应人工审核模式；对齐 SARIF 子集（ruleId/level/physicalLocation/baseline） |
-| 端到端 demo | — | — | 用真实 Python 项目跑通「解析→查询→诊断→漂移→UI 展示→Skill 调用→编辑器查看」全链路 |
+| 端到端 demo | — | — | ✅ 已完成（2026-12-22）：`examples/END_TO_END_DEMO.md`，三入口真实链路全部实测通过（HTTP 内核 5 端点 / Skill CLI 5 命令 / WebUI 200+渲染 / MCP parse / LSP initialize）。诚实边界：sample_project 极小只验证链路通，不验证 AI 收益 |
 
 ---
 
