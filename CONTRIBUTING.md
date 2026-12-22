@@ -24,6 +24,7 @@ pip install -e '.[all]'        # 国内网络加 -i https://pypi.tuna.tsinghua.e
 - commit message 用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)（`feat:` / `fix:` / `docs:` / `test:` …），与现有历史一致。
 - 新功能请附带测试；改语义层相关模块（`contracts.py` / `trust.py` / `constraints.py` / `consistency.py`）前先读[设计文档](docs/superpowers/specs/2026-12-19-ai-language-design.md)的「外部核实与修订」一节。
 - 绝不提交：API key、`.env`、宿主项目源码、实验原始 JSON。脱敏自查通过后再提交。
+- **改动代码库后刷新语义层快照（收尾 checklist）**：如果目标仓库维护着 ailang 语义层，代码变更后须重跑 `parse` + `check-drift`（或 `drift-report`），确认快照与源码一致再收尾——这是流程要求，不依赖 AI 会话记忆。
 
 ## 最需要的贡献（help wanted）
 

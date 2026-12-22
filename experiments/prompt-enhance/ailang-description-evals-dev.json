@@ -1,0 +1,22 @@
+{
+  "skill": "ailang",
+  "note": "Round-2 trigger-rate eval: development-task preparation / delegation / post-change refresh scenarios from the review doc. Blind comparators see only description text + user prompt, never version or expected label.",
+  "items": [
+    {"id": "D1", "kind": "positive", "prompt": "继续推进 P1 开发，实现支付回调，目标在 promotion_order 模块"},
+    {"id": "D2", "kind": "positive", "prompt": "派发 implementation subagent 之前，先调查一下目标模块的现状：涉及哪些迁移、模型、API 链路"},
+    {"id": "D3", "kind": "positive", "prompt": "调查一下 promotion_order 这个模块的现状（模型、迁移、API）"},
+    {"id": "D4", "kind": "positive", "prompt": "谁调用了 mark_paid？我想核实它的 uid 口径"},
+    {"id": "D5", "kind": "positive", "prompt": "代码大改了，0037 迁移和模型都动了，刷新一下语义层快照看看有没有 drift"},
+    {"id": "D6", "kind": "positive", "prompt": "改这个功能前，先帮我看看这个模块有哪些函数、调用关系和副作用"},
+    {"id": "D7", "kind": "positive", "prompt": "哪些函数有 network 和 write_file 副作用？我准备改这些函数附近的代码"},
+    {"id": "D8", "kind": "positive", "prompt": "帮我审计一下这个代码库，看看有哪些安全风险和可疑的调用"},
+    {"id": "E1", "kind": "negative", "prompt": "帮我写一段营销邮件文案，宣传我们的新产品"},
+    {"id": "E2", "kind": "negative", "prompt": "更新一下 README 文档，把接口说明改准确"},
+    {"id": "E3", "kind": "negative", "prompt": "修一个已知 bug：用户说点击提交后返回 500，堆栈在 app/views.py:42"},
+    {"id": "E4", "kind": "negative", "prompt": "继续执行已批准的 implementation plan：实现任务 3、commit、更新文档（该模块我刚看过）"},
+    {"id": "E5", "kind": "negative", "prompt": "帮我把这段 Python 代码从列表推导改成普通循环，纯风格问题"},
+    {"id": "B1", "kind": "boundary", "prompt": "单文件小改动：把 utils.py 里的默认值从 10 改成 20，grep 一下就行"},
+    {"id": "B2", "kind": "boundary", "prompt": "给这个页面做一次安全审计，重点看有没有注入漏洞"},
+    {"id": "B3", "kind": "boundary", "prompt": "在确认是 network write_file 副作用的函数旁边改一行注释"}
+  ]
+}

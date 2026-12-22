@@ -1,6 +1,6 @@
 ---
 name: ailang
-description: "Understand, audit, review, or navigate any codebase by its structure — use this skill whenever an agent must figure out what a project or module does, map functions, call/dependency edges, and side effects (effects), even if the user never mentions 'ailang' or 'semantic layer'. Triggers include: 'audit/review a codebase/PR', '审计/审查/审核代码', '接手陌生项目/梳理结构/这段代码干嘛', 'who calls X / 谁调用了 X', 'which functions have network effects / 哪些函数有网络副作用', 'is the semantic layer / docs out of sync with source (drift)', 'turn diagnostics into fixes', and 'large project, context too big — give me a token-budgeted function map then expand on demand'. Covers Python/TS/Rust/Go/C. Use this instead of blind grep or reading raw source when the task is structural understanding. Do NOT use for writing marketing copy, UI wording, fixing an already-understood bug, or pure style refactors."
+description: "Understand, audit, review, or navigate any codebase by its structure — use this skill whenever an agent must figure out what a project or module does, map functions, call/dependency edges, and side effects (effects), even if the user never mentions 'ailang' or 'semantic layer'. Also load it for the preparation/investigation step of development: BEFORE implementing, changing, or delegating work in an unfamiliar module or large project — e.g. user says '继续开发/实现 X/改这个功能/继续推进' — map the target module first (budget/schema) and hand precise function paths to the implementation subagent; AFTER code changes, refresh a stale semantic snapshot (drift). Triggers include: 'audit/review a codebase/PR', '审计/审查/审核代码', '接手陌生项目/梳理结构/这段代码干嘛', 'who calls X / 谁调用了 X', 'which functions have network effects / 哪些函数有网络副作用', 'is the semantic layer / docs out of sync with source (drift)', 'turn diagnostics into fixes', and 'large project, context too big — give me a token-budgeted function map then expand on demand'. Covers Python/TS/Rust/Go/C. Use this instead of blind grep or reading raw source when the task is structural understanding. Do NOT use for writing marketing copy, UI wording, fixing an already-understood bug, pure style refactors, or a one-off small script / single-file tweak (plain grep suffices; no kernel needed)."
 ---
 
 # ailang Semantic Layer Skill
@@ -9,6 +9,9 @@ AI as the first reader: use structured semantics (instead of raw source reading)
 
 ## When to Use
 
+- **Before implementing, changing, or delegating code changes in an unfamiliar module or large project**: map the target module first (budget / capped schema), then hand precise function paths to the implementation subagent — do not substitute blind grep.
+- **When an execution skill (e.g. subagent-driven-development) is loaded**: still use this skill for the investigation step of each task.
+- **After code changes to a tracked module**: refresh the semantic snapshot (check-drift / drift-report) so the layer does not rot.
 - Taking over an unfamiliar codebase and needing a structured map of functions / dependencies / effects
 - Querying by dependency or side effect: "who calls X", "which functions have network effects"
 - Checking whether the AI-maintained semantic layer has fallen behind the source code (drift)
