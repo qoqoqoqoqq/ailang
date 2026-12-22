@@ -2,7 +2,7 @@
   "skill_name": "ailang",
   "note": "Version history for the ailang SKILL.md description (skill-creator history.json format). Each entry is a deidentified blind-comparison iteration over the trigger-rate eval sets in this directory (ailang-description-evals.json, 13 prompts; ailang-description-evals-dev.json, 16 prompts). expectation_pass_rate = correct load decisions / total prompts across both sets.",
   "started_at": "2026-12-22T00:00:00Z",
-  "current_best": "v6",
+  "current_best": "v7",
   "iterations": [
     {
       "version": "v1",
@@ -57,8 +57,16 @@
       "parent": "v5b",
       "expectation_pass_rate": 1.0,
       "grading_result": "won",
-      "is_current_best": true,
+      "is_current_best": false,
       "note": "Full zh-CN rewrite: description reorganized around the semantic-map framing (给 AI 用的代码语义地图/repo map心智模型) instead of an English capability list; trigger phrases grouped by user-intent scenarios; added 7 new zh-CN trigger phrasings (contract weakening, symbol diff, effect query, semantic skeleton, dependency tracing, layer-rot guarding). 571 chars (headroom 453). Blind eval 29/29 (A-set 13/13, B-set 16/16, D1 no regression, 0 false triggers). Note: pure-English prompts (P2/P5/P8) still passed this round via semantic match, but per the platform-adaptation decision (commit 473d318) English trigger coverage is delegated to downstream adaptation. Commit pending."
+    },
+    {
+      "version": "v7",
+      "parent": "v6",
+      "expectation_pass_rate": 1.0,
+      "grading_result": "won",
+      "is_current_best": true,
+      "note": "Boundary-tightening pass after a plugin audit found a real routing defect: the DSH skill catalog renders name+description capped at 500 chars and never renders whenToUse (dsh-tool-skill README:48,264), so v6's 571-char description hid its entire '不要用于…' anti-example block from the router. v7: 425 chars — all trigger phrases AND all anti-examples now visible within the catalog cap. Boundary fixes: generic '审计/审查代码库或 PR' narrowed to structural/dependency/side-effect/symbol-change audits (security/perf/a11y audits → security-audit, removing overlap with the security-audit skill); post-change drift refresh scoped to modules that already have a semantic layer; dropped '任何代码库' over-promise; single-file cross-function call-graph investigation moved from anti-example to positive example; removed '普通 grep 就够' absolute claim. Eval upgraded: new 32-item set with explicit expected labels on every boundary item (v6's B1/B2/B3 had no expected label). Blind eval: two independent deidentified judges, 32/32 (14/14 positive, 13/13 negative with 0 false triggers, 5/5 boundary) — both judges also agreed 100%; one judge-labeled discrepancy (B5 Rust support) resolved as an eval-set labeling error, corrected in ailang-description-evals-v7.json. Synced to runtime copy; both SKILL.md SHA256 match. SKILL.md version bumped 0.5.0→0.6.0."
     }
   ]
 }
