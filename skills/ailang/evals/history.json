@@ -2,7 +2,7 @@
   "skill_name": "ailang",
   "note": "Version history for the ailang SKILL.md description (skill-creator history.json format). Each entry is a deidentified blind-comparison iteration over the trigger-rate eval sets in this directory (ailang-description-evals.json, 13 prompts; ailang-description-evals-dev.json, 16 prompts). expectation_pass_rate = correct load decisions / total prompts across both sets.",
   "started_at": "2026-12-22T00:00:00Z",
-  "current_best": "v5b",
+  "current_best": "v6",
   "iterations": [
     {
       "version": "v1",
@@ -51,6 +51,14 @@
       "grading_result": "won",
       "is_current_best": true,
       "note": "Added trigger phrase '继续开发/推进某模块前先摸清模块现状'. 29/29 (A-set 13/13 unchanged, B-set 16/16, E4 still does not false-trigger). 1009 chars — spec-compliant. This is the shipped description."
+    },
+    {
+      "version": "v6",
+      "parent": "v5b",
+      "expectation_pass_rate": 1.0,
+      "grading_result": "won",
+      "is_current_best": true,
+      "note": "Full zh-CN rewrite: description reorganized around the semantic-map framing (给 AI 用的代码语义地图/repo map心智模型) instead of an English capability list; trigger phrases grouped by user-intent scenarios; added 7 new zh-CN trigger phrasings (contract weakening, symbol diff, effect query, semantic skeleton, dependency tracing, layer-rot guarding). 571 chars (headroom 453). Blind eval 29/29 (A-set 13/13, B-set 16/16, D1 no regression, 0 false triggers). Note: pure-English prompts (P2/P5/P8) still passed this round via semantic match, but per the platform-adaptation decision (commit 473d318) English trigger coverage is delegated to downstream adaptation. Commit pending."
     }
   ]
 }

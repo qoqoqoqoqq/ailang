@@ -3,9 +3,9 @@ name: ailang
 license: MITNC-1.0
 compatibility: Requires the ailang kernel running locally (HTTP, default http://127.0.0.1:8765) and Python 3.10+ for the stdlib-only CLI wrapper.
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   locale: zh-CN-platform-adapted
-description: "Understand, audit, review, or navigate any codebase by its structure — use this skill whenever an agent must figure out what a project or module does, map functions, call/dependency edges, and side effects (effects), even if the user never mentions 'ailang' or 'semantic layer'. Triggers include: 'audit/review a codebase/PR', '审计/审查/审核代码', '接手陌生项目/梳理结构/这段代码干嘛', 'who calls X / 谁调用了 X', 'which functions have network effects / 哪些函数有网络副作用', '语义层/文档与源码不同步 or code changed a lot — check drift, turn diagnostics into fixes', 'large project, context too big — give me a token-budgeted function map then expand on demand', '调查一下这个模块的现状 / 梳理模块里有哪些函数和调用关系', '改/实现这个功能前先看看模块现状', '继续开发/推进某模块前先摸清模块现状'. Covers Python/TS/Rust/Go/C. Use this instead of blind grep or reading raw source when the task is structural understanding. Do NOT use for writing marketing copy, UI wording, fixing an already-understood bug, pure style refactors, or a one-off small script / single-file tweak (plain grep suffices; no kernel needed)."
+description: "给 AI 用的代码语义地图（结构化认知）：梳理任何代码库的函数、调用/依赖边、副作用（effects）、契约与语义漂移——即使用户从未提到 'ailang' 或 '语义层' 也要加载本技能。触发场景与典型说法：接手陌生项目/模块，想梳理结构，或问'这段代码是干嘛的'；问'谁调用了 X'、'哪些函数有网络/文件副作用'；大项目上下文放不下/token 爆了，要一张按 token 预算裁剪的函数地图（repo map），再按需展开单个函数；在陌生模块实现/修改/派发代码变更之前，先摸清模块现状；代码改动之后刷新语义快照，或怀疑语义层/文档与源码不同步（drift/漂移）；审计/审查代码库或 PR；把结构化诊断码转成修复动作；给实现子代理准备精确的函数路径与模块地图。更多原话：'帮我审计一下这个代码库'、'检查函数契约有没有被削弱/被偷偷改松'、'对比两个版本的符号，哪些改名/移动/漂移/新增/删除了'、'按副作用查函数'、'这个函数的语义骨架'、'排查依赖关系'、'防止语义层腐烂，持续对账源码'。覆盖 Python/TS/Rust/Go/C。任务是结构性理解时，用它替代盲目 grep 或通读源码。不要用于：写营销文案、UI 文案、修一个已经理解的 bug、纯风格重构、一次性小脚本/单文件小改动（普通 grep 就够，无需内核）。"
 ---
 
 # ailang 语义层技能
