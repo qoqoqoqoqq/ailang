@@ -3,9 +3,9 @@ name: ailang
 license: MITNC-1.0
 compatibility: Requires the ailang kernel running locally (HTTP, default http://127.0.0.1:8765) and Python 3.10+ for the stdlib-only CLI wrapper.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   locale: zh-CN-platform-adapted
-description: "给 AI 用的代码语义地图：函数签名、调用关系、副作用，支持 Python/TS/Rust/Go/C。用户通常只描述问题和愿望、不说技术词，所以按任务性质触发而不是按措辞：凡是要在已有项目里改代码——用户说「太慢了帮我弄快」「结果不对/有 bug 帮我修好」「加个功能/加缓存」「优化/改进/重做这块」「我不懂代码你看着办」——动手前先用它摸底：查谁会受影响、有没有现成函数可复用、哪些函数有副作用；熟悉的项目和小改动也不例外。也用于看懂陌生项目、谁调用了 X、按预算出 repo map、语义层 drift 对账。🔴 对带 .ailang/ 的项目改完代码必须刷新语义层。不要用于：纯文案/README、纯格式改写、只改一个值、根因与位置已明确的局部修复、已批准计划的执行阶段、前端资源优化（如压缩图片/CSS）、从零新建项目、安全审计主任务（→security-audit）。不确定内核是否在线就先跑 status，几秒即知。"
+description: "给 AI 用的代码语义地图：函数签名、调用关系、副作用，支持 Python/TS/Rust/Go/C。在已有项目里改代码前先摸底——不管用户怎么说：嫌慢想提速、结果不对或有 bug 要修、加功能或加缓存、想优化改进、重做、看不懂让你看着办——查谁会受影响、有无现成函数可复用、哪些有副作用；熟悉的项目和小改动也一样。也用于看懂陌生项目、谁调用了 X、按预算出函数地图、语义层 drift 对账。🔴 带 .ailang/ 的项目改完代码必须刷新语义层。不要用于：纯文案/README、纯格式改写、只改一个值、根因与位置已明确的局部修复、已批准计划的执行阶段、纯图片/CSS 类提速、带宽等基础设施类提速、从零新建、安全审计主任务（→security-audit）。内核是否在线先跑 status，几秒即知。"
 ---
 
 # ailang 语义层技能

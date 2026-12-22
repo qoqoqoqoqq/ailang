@@ -2,7 +2,7 @@
   "skill_name": "ailang",
   "note": "Version history for the ailang SKILL.md description (skill-creator history.json format). Each entry is a deidentified blind-comparison iteration over the trigger-rate eval sets in this directory (ailang-description-evals-v7.json, 32 prompts; ailang-description-evals-v9.json, 34 prompts). expectation_pass_rate = correct load decisions / total prompts across both sets.",
   "started_at": "2026-12-22T00:00:00Z",
-  "current_best": "v9b",
+  "current_best": "v10b'",
   "iterations": [
     {
       "version": "v1",
@@ -83,6 +83,30 @@
       "grading_result": "won",
       "is_current_best": true,
       "note": "v9's three false triggers fixed by extending exclusion clauses only — trigger section kept byte-identical to v9 (wishful positives already 20/20). Added exclusions: '根因与位置已明确的局部修复' (restored from v7), '已批准计划的执行阶段', '前端资源优化（如压缩图片/CSS）'; N8's exclusion validates that '优化' in the trigger section (code-logic work) and in exclusions (frontend assets) do not pollute each other. 416 chars (<500 catalog cap). Blind eval: two independent deidentified judges, 34/34 each (68/68 total): positives 28/28, negatives 26/26 with 0 false triggers, boundary 7/7; the only medium-confidence items (N2, N12, N13) all judged correctly. Synced to runtime copy; SKILL.md version bumped 0.6.0→0.7.0. This is the shipped description."
+    },
+    {
+      "version": "v10",
+      "parent": "v9b",
+      "expectation_pass_rate": 0.936,
+      "grading_result": "lost",
+      "is_current_best": false,
+      "note": "Trigger phrases upgraded to intent categories: '嫌慢想提速' as a category covering the whole family of phrasings (too slow / laggy / waiting too long / poor performance) instead of isolated quotes; imperative routing sentence moved to the front; exclusion '纯图片/CSS 类提速' added. Eval set expanded to 39 items with 5 adversarial near-misses (A1 bandwidth boundary; A2–A5 intent-category generalization). Blind eval 73/78: trigger section showed zero regression (P-group 28/28, speed-family A2–A5 4/4, N8 boundary tightened correctly) but the exclusion section lost '根因与位置已明确的局部修复' and '已批准计划的执行阶段' (N2/N7 false triggers) and lacked a bandwidth exclusion (A1 false trigger). Rejected: exclusion-coverage gap again, not trigger-strength."
+    },
+    {
+      "version": "v10b",
+      "parent": "v10",
+      "expectation_pass_rate": 0.962,
+      "grading_result": "lost",
+      "is_current_best": false,
+      "note": "Alternative design: trigger axis swapped from user-wish categories to 'does this change affect other code' — speed triggers dropped entirely, expecting the premise to block non-code speed requests (bandwidth, images) without per-item exclusions. Blind eval 75/78: the conservative axis did NOT fix A1 (one judge still false-triggered it via the wish-coverage clause), and it leaked the ultra-vague wishful speed requests A3/A4 ('等太久了能不能快点' / '系统跑得慢') — exactly the user's normal input pattern. Defeated by data; also contradicted the design prediction that v10b would be more stable on A1."
+    },
+    {
+      "version": "v10b'",
+      "parent": "v10",
+      "expectation_pass_rate": 1.0,
+      "grading_result": "won",
+      "is_current_best": true,
+      "note": "v10 with a complete exclusion section: trigger section byte-identical to v10 (intent categories already 73/78-proven), exclusions restored ('根因与位置已明确的局部修复', '已批准计划的执行阶段') and extended ('带宽等基础设施类提速'). Validates that '嫌慢想提速' (code-logic speed work) and the infrastructure exclusion do not pollute each other. 353 chars (<500 catalog cap). Blind eval: two independent deidentified judges, 39/39 each (78/78 total): positives 36/36 (incl. P1 real-user scenario and A2–A5 family), negatives 0 false triggers (incl. N2/N7/N8/A1), boundary 7/7; the only medium-confidence items all judged correctly. The v10b axis-swap alternative scored 75/78 and was rejected. Synced to runtime copy; SKILL.md version bumped 0.7.0→0.8.0. This is the shipped description."
     }
   ]
 }
