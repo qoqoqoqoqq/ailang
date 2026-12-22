@@ -2,7 +2,7 @@
   "skill_name": "ailang",
   "note": "Version history for the ailang SKILL.md description (skill-creator history.json format). Each entry is a deidentified blind-comparison iteration over the trigger-rate eval sets in this directory (ailang-description-evals-v7.json, 32 prompts; ailang-description-evals-v9.json, 34 prompts). expectation_pass_rate = correct load decisions / total prompts across both sets.",
   "started_at": "2026-12-22T00:00:00Z",
-  "current_best": "v10b'",
+  "current_best": "v11",
   "iterations": [
     {
       "version": "v1",
@@ -106,7 +106,15 @@
       "expectation_pass_rate": 1.0,
       "grading_result": "won",
       "is_current_best": true,
-      "note": "v10 with a complete exclusion section: trigger section byte-identical to v10 (intent categories already 73/78-proven), exclusions restored ('根因与位置已明确的局部修复', '已批准计划的执行阶段') and extended ('带宽等基础设施类提速'). Validates that '嫌慢想提速' (code-logic speed work) and the infrastructure exclusion do not pollute each other. 353 chars (<500 catalog cap). Blind eval: two independent deidentified judges, 39/39 each (78/78 total): positives 36/36 (incl. P1 real-user scenario and A2–A5 family), negatives 0 false triggers (incl. N2/N7/N8/A1), boundary 7/7; the only medium-confidence items all judged correctly. The v10b axis-swap alternative scored 75/78 and was rejected. Synced to runtime copy; SKILL.md version bumped 0.7.0→0.8.0. This is the shipped description."
+      "note": "v10 with a complete exclusion section: trigger section byte-identical to v10 (intent categories already 73/78-proven), exclusions restored ('根因与位置已明确的局部修复', '已批准计划的执行阶段') and extended ('带宽等基础设施类提速'). Validates that '嫌慢想提速' (code-logic speed work) and the infrastructure exclusion do not pollute each other. 353 chars (<500 catalog cap). Blind eval: two independent deidentified judges, 39/39 each (78/78 total): positives 36/36 (incl. P1 real-user scenario and A2–A5 family), negatives 0 false triggers (incl. N2/N7/N8/A1), boundary 7/7; the only medium-confidence items all judged correctly. The v10b axis-swap alternative scored 75/78 and was rejected. Synced to runtime copy; SKILL.md version bumped 0.7.0→0.8.0. Superseded by v11: query/understand tasks (previously only a weak '也用于' clause) promoted to first-class triggers after real-user observation that pure query requests did not load the skill."
+    },
+    {
+      "version": "v11",
+      "parent": "v10b'",
+      "expectation_pass_rate": 1.0,
+      "grading_result": "won",
+      "is_current_best": true,
+      "note": "Real-user observation: pure query/understand requests ('这个函数是干嘛的' / '这段代码什么意思' / '项目怎么组织') did not trigger — the trigger axis was '改代码前摸底' with understanding only in a weak secondary '也用于' clause; judge-vs-router gap confirmed it (v10b' scored 46/46 on judge 1 but leaked Q1/Q2/Q5 on judge 2 with '触发场景为改前摸底，不覆盖纯讲解' reasoning). v11 restructures the opening to '要看懂或改动已有项目的代码时先用它摸底' — understanding and changing are co-equal first-class intents; adds the '看不懂想弄明白（这个函数是干嘛的、这段代码什么意思、梳理结构、谁调用了 X）' intent category with user phrasings; adds exclusion '代码质量点评' (near-miss: critique-as-main-task must not load). Eval set expanded to 46 items (Q1–Q5 query positives, Q6 concept-explanation / Q7 code-critique near-miss negatives). 387 chars (<500 catalog cap). Blind eval: two independent deidentified judges, 46/46 each (92/92 total): positives 38/38 (incl. all 5 query items at high confidence on both judges), negatives 0 false triggers, boundary 7/7; the only medium items (N2, B1, Q6) all judged correctly. Synced to runtime copy; SKILL.md version bumped 0.8.0→0.9.0. This is the shipped description."
     }
   ]
 }
