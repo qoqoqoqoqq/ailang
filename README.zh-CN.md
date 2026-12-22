@@ -283,3 +283,8 @@ python experiments/export_telemetry.py -o my-metrics.json   # 导出后自行检
 ## 设计文档
 
 见 [docs/superpowers/specs/2026-12-19-ai-language-design.md](docs/superpowers/specs/2026-12-19-ai-language-design.md)。
+
+## 技能触发设计与适配
+
+技能触发词的设计方法论、去标识盲测流程与跨平台/语言适配规则，供 AI agent 与贡献者参考：
+[docs/skill-trigger-design-and-adaptation.md](docs/skill-trigger-design-and-adaptation.md)。
