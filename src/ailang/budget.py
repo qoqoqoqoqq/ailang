@@ -52,7 +52,10 @@ OBLIGATION_WEIGHTS: dict[ObligationState, int] = {
 }
 
 # Bonus for functions hit by a query (semantic version of personalization:
-# a hit = what the user currently cares about).
+# a hit = what the user currently cares about). It still contributes to the
+# score and ranks hits ahead of non-hits *within the hit tier*; the tier-first
+# ordering itself is applied by ``rank_functions`` (query hits must never be
+# pushed behind high-effect functions that are off-task).
 QUERY_HIT_BONUS = 15
 
 
@@ -66,6 +69,7 @@ class RankedItem:
     reasons: tuple[str, ...] = field(default_factory=tuple)
     text: str = ""
     token_cost: int = 0
+    query_hit: bool = False  # task-relevance tier: all hits rank ahead of non-hits
 
 
 @dataclass(frozen=True)
@@ -153,9 +157,14 @@ def rank_functions(
 
     Score = sum of effect category weights + the weight of the
     highest-risk obligation state + the query-hit bonus. ``reasons`` lists
-    the source of each point for explainability/review. Ties are broken by
-    ascending name, so input order does not affect the result
-    (deterministic).
+    the source of each point for explainability/review.
+
+    Ordering has two tiers: when ``query_hits`` is provided, **all hit
+    functions rank ahead of all non-hit functions**, so the task-relevant
+    subset is not buried under high-effect functions that are off-task
+    (the +15 hit bonus alone could not beat a single ``network`` effect's
+    +40). Within each tier, ordering is by score, then by ascending name, so
+    input order does not affect the result (deterministic).
     """
     normalized = _flatten(items)
     hits = _resolve_query_hits(query_hits, normalized)
@@ -194,10 +203,11 @@ def rank_functions(
                 reasons=tuple(reasons),
                 text=text,
                 token_cost=estimate_tokens(text),
+                query_hit=name in hits,
             )
         )
 
-    ranked.sort(key=lambda item: (-item.score, item.key))
+    ranked.sort(key=lambda item: (0 if item.query_hit else 1, -item.score, item.key))
     return ranked
 
 

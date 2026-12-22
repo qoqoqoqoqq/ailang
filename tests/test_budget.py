@@ -77,6 +77,53 @@ def test_query_hit_adds_score():
     assert ranked[0].score - ranked[1].score == QUERY_HIT_BONUS
 
 
+def test_query_hits_form_a_tier_ahead_of_high_effect_off_task_functions():
+    """回归：任务命中的函数不得被副作用多的跑题函数压住。
+
+    旧行为下 ``net``(network +40) 排在命中但只有 parse(+5) 的 ``target``
+    之前，预算内全是跑题函数。新行为要求命中层整体在前。
+    """
+    fs = [_draft("net", ("network",)), _draft("target", ("parse",)), _draft("plain")]
+    ranked = rank_functions(fs, query_hits={"target"})
+
+    assert [item.name for item in ranked] == ["target", "net", "plain"]
+    assert ranked[0].query_hit is True
+    assert all(item.query_hit is False for item in ranked[1:])
+    # 分数本身不变，仍是旧口径（效果+义务+命中），只是排序加层
+    assert ranked[0].score == EFFECT_WEIGHTS["parse"] + QUERY_HIT_BONUS
+    assert ranked[1].score == EFFECT_WEIGHTS["network"]
+
+
+def test_hit_tier_keeps_score_ordering_inside_tier():
+    """命中层内部仍按分降序（命中+网络 > 仅命中）。"""
+    fs = [_draft("hit_parse", ("parse",)), _draft("hit_net", ("network",)), _draft("miss_net", ("network",))]
+    ranked = rank_functions(fs, query_hits={"hit_parse", "hit_net"})
+
+    assert [item.name for item in ranked] == ["hit_net", "hit_parse", "miss_net"]
+    assert all(item.query_hit for item in ranked[:2])
+    assert ranked[2].query_hit is False
+
+
+def test_budget_selection_prefers_hit_tier_even_under_effect_weight():
+    """预算装不满时，先装命中函数（哪怕非命中分数更高）。"""
+    fs = [_draft("net", ("network",)), _draft("target", ("parse",))]
+    ranked_all = rank_functions(fs, query_hits={"target"})
+    budget = sum(item.token_cost for item in ranked_all) - ranked_all[0].token_cost
+
+    selection = select_within_budget(fs, budget, query_hits={"target"})
+
+    assert [item.name for item in selection.selected] == ["target"]
+    assert selection.estimated_tokens <= budget
+
+
+def test_hit_tiering_is_deterministic():
+    fs = [_draft("net", ("network",)), _draft("hit_b", ("parse",)), _draft("hit_a", ("parse",))]
+    r1 = rank_functions(fs, query_hits={"hit_a", "hit_b"})
+    r2 = rank_functions(list(reversed(fs)), query_hits={"hit_a", "hit_b"})
+    assert [item.key for item in r1] == [item.key for item in r2]
+    assert [item.key for item in r1] == ["hit_a", "hit_b", "net"]
+
+
 def test_query_object_resolves_hits_through_index():
     fs = [_draft("hit"), _draft("miss")]
     q = Query(QueryField.FUNCTION_NAME, QueryOperator.EQUALS, "hit")
