@@ -1,0 +1,56 @@
+{
+  "skill_name": "ailang",
+  "note": "Version history for the ailang SKILL.md description (skill-creator history.json format). Each entry is a deidentified blind-comparison iteration over the trigger-rate eval sets in this directory (ailang-description-evals.json, 13 prompts; ailang-description-evals-dev.json, 16 prompts). expectation_pass_rate = correct load decisions / total prompts across both sets.",
+  "started_at": "2026-12-22T00:00:00Z",
+  "current_best": "v5b",
+  "iterations": [
+    {
+      "version": "v1",
+      "parent": null,
+      "expectation_pass_rate": null,
+      "grading_result": "baseline",
+      "is_current_best": false,
+      "note": "Original description: tool-capability list only, no user-intent trigger phrases, English only. Undertriggered (0 triggers observed in real sessions; not quantified)."
+    },
+    {
+      "version": "v2",
+      "parent": "v1",
+      "expectation_pass_rate": 0.75,
+      "grading_result": "won",
+      "is_current_best": false,
+      "note": "Pushy trigger phrases added (audit/审查/who calls X/drift/token-budget), Do-NOT-use anti-examples. 13-prompt eval only: 0.75 accuracy. Audit/PR scenario misses fixed. Commit 41e69de."
+    },
+    {
+      "version": "v3",
+      "parent": "v2",
+      "expectation_pass_rate": 0.966,
+      "grading_result": "won",
+      "is_current_best": false,
+      "note": "Dev-phase behavior instructions added (BEFORE implementing / AFTER changes). 29/30 across both sets: 12/13 A-set (missed boundary B1), 16/16 B-set. 1324 chars. Commit 5eab5c6. Later judged a P3 violation (description must stay a routing signal)."
+    },
+    {
+      "version": "v4",
+      "parent": "v3",
+      "expectation_pass_rate": 1.0,
+      "grading_result": "won",
+      "is_current_best": false,
+      "note": "Behavior instructions moved back to body When-to-Use; dev scenarios re-expressed as trigger phrases. 29/29 (13/13 incl. B1, 16/16). 1064 chars — over the 1024-char spec limit. Commit db676ee."
+    },
+    {
+      "version": "v5",
+      "parent": "v4",
+      "expectation_pass_rate": 0.966,
+      "grading_result": "lost",
+      "is_current_best": false,
+      "note": "First sub-1024 attempt: merged two drift trigger phrases. 28/29: B-set D1 (继续推进开发) regressed to no-load; boundary B3 loosened. Rejected."
+    },
+    {
+      "version": "v5b",
+      "parent": "v5",
+      "expectation_pass_rate": 1.0,
+      "grading_result": "won",
+      "is_current_best": true,
+      "note": "Added trigger phrase '继续开发/推进某模块前先摸清模块现状'. 29/29 (A-set 13/13 unchanged, B-set 16/16, E4 still does not false-trigger). 1009 chars — spec-compliant. This is the shipped description."
+    }
+  ]
+}

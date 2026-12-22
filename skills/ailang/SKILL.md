@@ -1,6 +1,10 @@
 ---
 name: ailang
-description: "Understand, audit, review, or navigate any codebase by its structure — use this skill whenever an agent must figure out what a project or module does, map functions, call/dependency edges, and side effects (effects), even if the user never mentions 'ailang' or 'semantic layer'. Triggers include: 'audit/review a codebase/PR', '审计/审查/审核代码', '接手陌生项目/梳理结构/这段代码干嘛', 'who calls X / 谁调用了 X', 'which functions have network effects / 哪些函数有网络副作用', 'is the semantic layer / docs out of sync with source (drift)', 'turn diagnostics into fixes', 'large project, context too big — give me a token-budgeted function map then expand on demand', '调查一下这个模块的现状 / 梳理模块里有哪些函数和调用关系', '改/实现这个功能前先看看模块现状', and 'code changed a lot — check the semantic layer for drift'. Covers Python/TS/Rust/Go/C. Use this instead of blind grep or reading raw source when the task is structural understanding. Do NOT use for writing marketing copy, UI wording, fixing an already-understood bug, pure style refactors, or a one-off small script / single-file tweak (plain grep suffices; no kernel needed)."
+license: MITNC-1.0
+compatibility: Requires the ailang kernel running locally (HTTP, default http://127.0.0.1:8765) and Python 3.10+ for the stdlib-only CLI wrapper.
+metadata:
+  version: "0.4.0"
+description: "Understand, audit, review, or navigate any codebase by its structure — use this skill whenever an agent must figure out what a project or module does, map functions, call/dependency edges, and side effects (effects), even if the user never mentions 'ailang' or 'semantic layer'. Triggers include: 'audit/review a codebase/PR', '审计/审查/审核代码', '接手陌生项目/梳理结构/这段代码干嘛', 'who calls X / 谁调用了 X', 'which functions have network effects / 哪些函数有网络副作用', '语义层/文档与源码不同步 or code changed a lot — check drift, turn diagnostics into fixes', 'large project, context too big — give me a token-budgeted function map then expand on demand', '调查一下这个模块的现状 / 梳理模块里有哪些函数和调用关系', '改/实现这个功能前先看看模块现状', '继续开发/推进某模块前先摸清模块现状'. Covers Python/TS/Rust/Go/C. Use this instead of blind grep or reading raw source when the task is structural understanding. Do NOT use for writing marketing copy, UI wording, fixing an already-understood bug, pure style refactors, or a one-off small script / single-file tweak (plain grep suffices; no kernel needed)."
 ---
 
 # ailang Semantic Layer Skill
