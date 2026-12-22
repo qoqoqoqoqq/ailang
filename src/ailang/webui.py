@@ -20,9 +20,25 @@ from typing import Any
 
 from .adapter import parse_project
 from .consistency import ConsistencyGuard, SemanticSnapshot, SourceFingerprint
+from .crosslang import HostLanguage
 from .ledger import ContractLedger
 from .query import Query, QueryField, QueryOperator
 from .trust import ContractSource, Obligation, ObligationState
+
+_LANGUAGE_LABELS = {
+    ".py": "Python",
+    ".ts": "TypeScript",
+    ".tsx": "TypeScript",
+    ".rs": "Rust",
+    ".go": "Go",
+    ".c": "C",
+    ".h": "C",
+}
+
+
+def _language_of(origin: str) -> str:
+    """Infer a display label from the file suffix of ``origin`` (unknown → '?')."""
+    return _LANGUAGE_LABELS.get(Path(origin).suffix.lower(), "?")
 
 
 def build_ledger_demo() -> tuple[Any, list[Any]]:
@@ -62,13 +78,19 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
     def index() -> None:
         ui.label("ailang · 语义层工作台").classes("text-2xl font-bold")
         ui.markdown(
-            "外挂式语义层：解析真实 Python 项目，查看函数/依赖/effect，检测语义层漂移。"
+            "外挂式语义层：解析真实项目（Python / TypeScript / Rust / Go / C），"
+            "查看函数/依赖/effect，检测语义层漂移。"
         )
 
         root_input = ui.input(
             "项目根目录（绝对路径）",
-            placeholder="/absolute/path/to/python/project",
+            placeholder="/absolute/path/to/project",
         ).classes("w-full")
+        language_select = ui.select(
+            {None: "自动识别（按文件扩展名）", **{h.value: h.value for h in HostLanguage}},
+            value=None,
+            label="语言",
+        ).classes("w-64")
         status = ui.label("").classes("text-sm text-grey")
 
         result_area = ui.column().classes("w-full")
@@ -84,7 +106,16 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 status.text = f"不是有效目录：{root}"
                 return
             try:
-                draft = parse_project(root)
+                if language_select.value:
+                    host = HostLanguage(language_select.value)
+                    if host == HostLanguage.PYTHON:
+                        draft = parse_project(root)
+                    else:
+                        from .multilang import parse_project as parse_multilang
+
+                        draft = parse_multilang(root, host)
+                else:
+                    draft = parse_project(root)
             except Exception as exc:  # Shown to the user; never swallowed
                 status.text = f"解析失败：{exc}"
                 return
@@ -95,6 +126,7 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 ui.label(f"函数（{len(draft.functions)}）").classes("font-bold")
                 columns = [
                     {"name": "name", "label": "函数", "field": "name", "sortable": True},
+                    {"name": "lang", "label": "语言", "field": "lang", "sortable": True},
                     {"name": "params", "label": "参数", "field": "params"},
                     {"name": "effects", "label": "effect", "field": "effects"},
                     {
@@ -106,6 +138,7 @@ def setup_webui(app: Any, *, mount_path: str = "/gui") -> None:
                 rows = [
                     {
                         "name": f.name,
+                        "lang": _language_of(f.origin),
                         "params": ", ".join(f.params),
                         "effects": ", ".join(f.effects) or "—",
                         "deps": ", ".join(f.dependencies[:5]) or "—",
