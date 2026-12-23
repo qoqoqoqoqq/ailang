@@ -1,12 +1,12 @@
-# ailang 未来更新路线图
+# ailang 路线图
 
-> 本文件把 [开源生态调研](research/2026-12-20-oss-landscape.md) 查到的有用技术纳入迭代计划。调研数据为 2026-12-20 快照；所有外部项目的「有效性证据」均为作者自测或特定任务，**不能替代 ailang 自己的 A/B 验证**（见文末验收纪律）。
+> 本文件记录后续迭代方向与已完成的架构决策。外部项目的数据来自 2026-12-20 的调研快照，多为作者自测或特定任务，**不能替代 ailang 自己的 A/B 验证**（见文末验收纪律）。
 
 ## 当前基线（第一版实验版）
 
 - 12 个功能模块 + unified HTTP kernel（FastAPI）+ 5 种宿主语言解析（Python/TS/Rust/Go/C）。
 - 语义层持久化已落地：`.ailang/semantic-layer.json`（权威）+ `.md`（人审核视图）；`ailang-init` 支持现有项目冷启动，`/api/parse` 的 `persist` 可落盘，服务重启后 query 仍可用。（2026-12-20）
-- 三入口共用内核已定架构：本地 Web 应用 / Agent Skill 包 / 编辑器接口。
+- 四个入口共用内核已定架构：本地 Web 应用 / 编码助手 CLI / 编辑器 LSP / MCP stdio。
 - 全量测试 329 passed。核心假设「语义层让 agent 更快/更准」仅初步正向证据，未经真实长期代码库完整验证。
 - 一致性守护已从粗粒度 hash 哨兵升级为逐文件账本对账（见下方 P0 完成项）；全量测试 341 passed。（2026-12-20）
 - P0 三项全部完成，全量测试 378 passed。（2026-12-20）
@@ -14,7 +14,7 @@
 
 ## 迭代原则（三条不变）
 
-1. **三入口共用 HTTP 内核**：任何新入口只做协议适配，业务逻辑零分叉。
+1. **所有入口共用 HTTP 内核**：任何新入口只做协议适配，业务逻辑零分叉。
 2. **不臆测语义**：骨架只出源码可客观推导的事实；契约/effect 的 AI 补全走独立可插拔层。
 3. **诚实汇报**：外部证据标注来源与局限，pytest 全绿 ≠ 语义层有效，A/B 要固定变量 + 换模型重测 + 反泄漏审计。
 
@@ -22,14 +22,14 @@
 
 ## 第一版实验版完善（P1 · 当前进行中）
 
-这三件是第一版的收尾，做完才算"三入口都可用 MVP + 挂载真实代码库"。技术选型来自调研第 3/4/6 节。
+这几件是第一版的收尾，目标是让四个入口都能挂载真实代码库。技术选型来自调研第 3/4/6 节。
 
 | 任务 | 采纳技术 | 来源 | 落地方式 |
 |---|---|---|---|
 | 本地 Web UI | [NiceGUI](https://github.com/zauberzeug/nicegui)（16k★/MIT） | 调研 §6 | 纯 Python UI 直接挂现有 FastAPI 实例（官方 custom FastAPI 示例），零逻辑分叉；查看/诊断/漂移可视化，MVP 图用 [mermaid](https://github.com/mermaid-js/mermaid) 文本图 |
 | Agent Skill 包 | [agentskills 规范](https://github.com/agentskills/agentskills)（28k★） | 调研 §4 | 标准 `SKILL.md`（YAML frontmatter name/description + 渐进披露），schema/诊断码表放 `references/`，解析脚本放 `scripts/`，gotchas 段写易错规则，加校验循环 |
 | 编辑器接口 | [pygls](https://github.com/openlawlibrary/pygls)（820★/Apache-2.0）+ [LSP 3.17](https://github.com/microsoft/language-server-protocol) | 调研 §3 | LSP 薄适配层：`@server.feature` 注册后转发到 HTTP 内核；诊断码映射 `Diagnostic`，codeAction 的 `needsConfirmation` 对应人工审核模式；对齐 SARIF 子集（ruleId/level/physicalLocation/baseline） |
-| 端到端 demo | — | — | ✅ 已完成（2026-12-22）：`examples/END_TO_END_DEMO.md`，三入口真实链路全部实测通过（HTTP 内核 5 端点 / Skill CLI 5 命令 / WebUI 200+渲染 / MCP parse / LSP initialize）。诚实边界：sample_project 极小只验证链路通，不验证 AI 收益 |
+| 端到端 demo | — | — | ✅ 已完成（2026-12-22）：`examples/END_TO_END_DEMO.md`，四个入口的真实链路全部实测通过（HTTP 内核 5 端点 / Skill CLI 5 命令 / WebUI 200+渲染 / MCP parse / LSP initialize）。边界：sample_project 极小，只验证链路通，不验证语义层收益 |
 
 ---
 
@@ -66,11 +66,11 @@
 
 ### P3 级（多人 / 多 AI 协同，2026-12-23 立项）
 
-目标：让多人、多 AI 在同一个长期演化代码库上共享**只读语义服务**与**提交前语义门禁**，同时把「源码+Git」保留为唯一真相源。远程 MCP 只承担语义查询与漂移报告，**不承担代码提交、合并或语义层并发写入**（多人协作的提交/PR 留给 Git 托管平台；DSH 侧已有 `mcp-manager`、Forge worktree/change-request 与 LiveShare 等专门机制，不重复造轮子）。
+目标：让多人、多个编码助手在同一个长期演化代码库上共享**只读语义服务**与**提交前语义门禁**，同时把「源码+Git」保留为唯一真相源。远程 MCP 只承担语义查询与漂移报告，**不承担代码提交、合并或语义层并发写入**（提交/PR 留给 Git 托管平台处理）。
 
 | 方向 | 落地要点 | 约束与验收 |
 |---|---|---|
-| 远程共享语义服务 + Streamable HTTP MCP | 给 `ailang-mcp` 增加 Streamable HTTP 传输并复用内核缓存；DSH 侧用 config-only MCP bundle（`@deepseek-ai/dsh-mcp-client`）挂载，不放开写工具 | 当前 `_CACHE` 是进程内单字典、`_resolve_draft` 会猜「最近一次解析项目」，共享服务必须按 `repo@commit` 隔离命名空间并加鉴权，禁止歧义回退；业务逻辑零分叉 |
+| 远程共享语义服务 + Streamable HTTP MCP | 给 `ailang-mcp` 增加 Streamable HTTP 传输并复用内核缓存；以只读 config-only MCP bundle 挂载，不放开写工具 | 当前 `_CACHE` 是进程内单字典、`_resolve_draft` 会猜「最近一次解析项目」，共享服务必须按 `repo@commit` 隔离命名空间并加鉴权，禁止歧义回退；业务逻辑零分叉 |
 | 提交前漂移门禁 | 把 `check-drift` / `drift-report` 接进 CI/PR：源码与 `.ailang/semantic-layer.json` 不一致则阻塞，输出 SARIF 子集 | 门禁只报告与拦截，不自动改语义层或提交；保留逐文件 `per_file_observed` 对账以区分正常演化 |
 | 共享设计决策历史（可选） | `history.EvolutionHistory` 落盘为可 diff 文件并经 PR 审核，补 HTTP/MCP 只读查询 | 不做远程自动合并；`DecisionRecord` 目前仅内存态，无 HTTP 端点，需先解决持久化与并发审核 |
 
@@ -88,9 +88,9 @@
 
 ---
 
-## 验收纪律
+## 验证原则
 
 1. **外部证据不当结论**：CodeGraph 基准、Onus Haiku 14/14、Calor 9/9 都是作者自测或特定任务，不能替代 ailang 自己的 A/B。
 2. **A/B 三原则**：固定变量、换模型重测、反泄漏审计（B4/BC 教训：对照语境泄漏会造 18/20 假象）。
-3. **诚实 framing**：pytest 全绿只证明模块行为正确，不证明语义层让 AI 更准更快；小项目无腐烂 ≠ 问题不存在。
-4. **每个入口都能挂载真实代码库**：三入口 MVP 必须端到端可用，不接受"只有骨架"的占位实现。
+3. **测试与效果分开**：pytest 全绿只证明模块行为正确，不证明语义层让结果更准更快；小项目无腐烂 ≠ 问题不存在。
+4. **每个入口都能挂载真实代码库**：MVP 必须端到端可用，不接受"只有骨架"的占位实现。

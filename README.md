@@ -1,137 +1,112 @@
-# ailang — An attachable semantic language for AI to read and write
+# ailang
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![CI](https://github.com/qoqoqoqoqq/ailang/actions/workflows/ci.yml/badge.svg)](https://github.com/qoqoqoqoqq/ailang/actions/workflows/ci.yml)
 
 **English** | [简体中文](README.zh-CN.md)
 
-> **What it is** — ailang is an attachable semantic layer that gives AI agents structured, function-level knowledge (contracts, dependencies, side effects, design decisions) about an existing codebase. AI is the first reader and first author of that layer; humans only review.
->
-> **Why it exists** — Unlike approaches that require migrating to a new language or toolchain, ailang attaches to your existing code incrementally, without touching host source code. It rides on host languages (Python first, plus TypeScript/Rust/Go/C via tree-sitter) instead of building yet another language.
->
-> **Honest status** — This is an experimental first release. Our core hypothesis — that an AI-maintained semantic layer makes agents faster and more accurate — is **not yet fully validated on real, long-lived codebases**. Early isolated experiments suggest gains come mainly from navigation effects. Community A/B replication is explicitly requested: negative results are equally welcome.
+ailang attaches a structured semantic layer to an existing codebase: function signatures, call dependencies, side effects, contracts, and drift checks. It does not modify host source files and does not require migrating to a new language or toolchain.
 
-## Core differences
+The layer lives in `.ailang/` alongside the code it describes. It is plain JSON plus a generated Markdown view, so it can be diffed, reviewed, and kept under version control like any other artifact.
 
-- **Attaches to existing codebases**: layer semantics onto any function progressively, without modifying host source — the key advantage over Onus. Ships a real Python AST adapter (`adapter.py`) and tree-sitter adapters for TS/Rust/Go/C (`multilang.py`).
-- **For AI to read**: structured function/API-level semantics (contracts, dependencies, effects, design decisions).
-- **For AI to write**: well-formed output, machine-readable errors, AI can self-repair.
-- **Trustworthy contracts**: three-state obligations (proved / runtime-checked / assumed), strict/lenient modes, vacuous-contract alerts.
-- **AI-maintained**: the semantic layer is updated incrementally by AI as code changes; humans review diffs; a consistency guardian independently checks for drift.
+> **Status**: early experimental release. The core claim — that a structured semantic layer helps coding assistants work faster or more accurately — is not yet validated on long-lived, multi-contributor codebases. Some of our own experiments show gains; others show no benefit over a plain list of function names. See [Experimental results](#experimental-results) for the numbers, including the negative ones.
 
-## Three entry points (one shared kernel)
+## What it does
 
-All entry points call the same unified HTTP kernel `ailang-server`, avoiding logic forks:
+Given a project root, ailang parses the source and produces a function-level index:
 
-| Entry point | Status | How to start | Notes |
-|---|---|---|---|
-| **Local web app** | ✅ | `ailang-server --ui` → `/gui` | NiceGUI mounted on the existing FastAPI kernel; browse functions/dependencies/effects, drift visualization |
-| **Agent Skill package** | ✅ | load `skills/ailang/` | Standard `SKILL.md` (agentskills spec) + stdlib script for Claude Code / DSH / Cursor etc. |
-| **Editor interface** | ✅ | `ailang-lsp --root <path>` | pygls LSP server (hover shows semantic skeleton) + HTTP/OpenAPI; concrete plugins left to the community |
-| **MCP tool layer** | ✅ | `ailang-mcp` | Thin stdio JSON-RPC 2.0 tool layer (parse/query/schema/budget), zero logic forks; for MCP clients |
+- **Skeleton**: module/class/function signatures with file and line references.
+- **Dependencies**: which functions call or reference which others.
+- **Effects**: declared side effects (network, filesystem, database, etc.), driven by `rules/effects.yaml`.
+- **Contracts**: preconditions, postconditions, invariants, plus a three-state obligation check (`proved` / `runtime-checked` / `assumed`) and warnings for vacuous or weakened contracts.
+- **Drift detection**: per-file source hashes compared against the recorded layer, so stale entries can be located rather than guessed.
 
-Host language support: Python (stdlib `ast`), TypeScript/TSX, Rust, Go, C (tree-sitter, optional extra `pip install -e '.[multilang]'`). `/api/parse` auto-detects the primary language by extension, or pass `language` explicitly (`python`/`typescript`/`rust`/`go`/`c`). LLM-based contract enrichment has a `ContractEnricher` extension point, not yet implemented.
+The syntax is intentionally boring: JSON on disk, HTTP JSON / XML / stdio JSON-RPC on the wire. There is no new host language to learn and no compiler to replace.
 
-## Installation
+## Supported languages
+
+| Language | Parser | Extra |
+|---|---|---|
+| Python | stdlib `ast` | none |
+| TypeScript / TSX, Rust, Go, C | tree-sitter | `pip install -e '.[multilang]'` |
+
+`/api/parse` detects the primary language by file extension, or accepts an explicit `language` field (`python`, `typescript`, `rust`, `go`, `c`).
+
+## Install
+
+Requires Python ≥ 3.11.
 
 ```bash
-# Core library (includes the HTTP kernel)
-pip install -e .
-
-# Experiment scripts (needs openai / pytest)
-pip install -e '.[experiments]'
-
-# Development
-pip install -e '.[dev]'
-
-# Multi-language parsing (TS/Rust/Go/C)
-pip install -e '.[multilang]'
-
-# Local web UI
-pip install -e '.[webui]'
-
-# Editor LSP interface
-pip install -e '.[lsp]'
-
-# Everything
-pip install -e '.[all]'
+pip install -e .                    # core library + HTTP server
+pip install -e '.[multilang]'       # TS/Rust/Go/C parsers
+pip install -e '.[webui]'           # local web UI
+pip install -e '.[lsp]'             # editor LSP server
+pip install -e '.[dev]'             # test dependencies
+pip install -e '.[all]'             # everything
 ```
 
-Requires Python ≥ 3.11. In mainland China, add `-i https://pypi.tuna.tsinghua.edu.cn/simple`.
+In mainland China, add `-i https://pypi.tuna.tsinghua.edu.cn/simple`.
 
 ## Quick start
 
 ```bash
-# 1. Cold-start the semantic layer in an existing project (read-only, host source untouched)
-cd /path/to/your/existing-project
-ailang-init .                      # generates .ailang/semantic-layer.json + .md
+# 1. Generate .ailang/ in an existing project (host source is left untouched)
+cd /path/to/your/project
+ailang-init .
 
-# 2. Start the kernel
+# 2. Start the HTTP server
 ailang-server --host 127.0.0.1 --port 8765
 
-# 3. Parse a real Python project (another terminal)
+# 3. Parse a project from another terminal
 curl -X POST http://127.0.0.1:8765/api/parse \
   -H 'Content-Type: application/json' \
-  -d '{"root": "/absolute/path/to/your/python/project"}'
+  -d '{"root": "/absolute/path/to/your/project"}'
 
-# 4. Structured query: who calls helper
+# 4. Query the layer
 curl -X POST http://127.0.0.1:8765/api/query \
   -H 'Content-Type: application/json' \
   -d '{"field": "dependencies", "op": "contains", "value": "helper"}'
-
-# 5. Explicitly parse a TypeScript project (or omit language to auto-detect)
-curl -X POST http://127.0.0.1:8765/api/parse \
-  -H 'Content-Type: application/json' \
-  -d '{"root": "/absolute/path/to/your/ts/project", "language": "typescript"}'
 ```
 
-### Semantic layer files (cold start & persistence)
+To write the parsed layer to disk during parsing, pass `"persist": true` to `/api/parse`. `query` and `check-drift` load from `.ailang/` first, so the layer survives a server restart.
 
-`ailang-init` generates an `.ailang/` directory in any existing project — **no host source modification, no migration or rewrite required**:
+| File in `.ailang/` | Purpose |
+|---|---|
+| `semantic-layer.json` | Machine-readable source of truth; diffable and verifiable |
+| `semantic-layer.md` | Generated review view; regenerated on sync, do not hand-edit |
 
-| File | Role | Notes |
+The full endpoint list is available at `/openapi.json`: `/health`, `/api/parse`, `/api/query`, `/api/check-drift`, `/api/budget`, `/api/schema`, `/api/symbols`, `/api/effect-rules`, `/api/effect-rules/match`, `/api/drift-report`, `/api/ledger`, and `/api/telemetry/status|export|clear`.
+
+## Interfaces
+
+All interfaces call the same `ailang-server` kernel — no separate business logic.
+
+| Interface | Command | Notes |
 |---|---|---|
-| `semantic-layer.json` | **Single source of truth** | Machine read/write, AI incrementally updates, diffable, verifiable; programs only read it |
-| `semantic-layer.md` | Human review view | Deterministically rendered from JSON, marked "auto-generated, do not hand-edit"; manual edits are overwritten by the next sync |
-
-After a restart, `query` / `check-drift` load from `.ailang/` first, so the semantic layer survives. Pass `"persist": true` to `/api/parse` to persist while parsing. This balances "machine-friendly, diffable" with "human-readable, reviewable", consistent with `tokenopt.py`'s compact-encoding / pretty-rendering approach.
-
-API contracts: see the auto-generated `/openapi.json`. Full endpoint list: `/health`, `/api/parse`, `/api/query`, `/api/check-drift`, `/api/budget`, `/api/schema`, P1 additions `/api/symbols`, `/api/effect-rules`, `/api/effect-rules/match`, `/api/drift-report`, `/api/ledger`, plus telemetry `/api/telemetry/status|export|clear`.
-
-### Using each entry point
+| HTTP API + Web UI | `ailang-server --ui` → `http://127.0.0.1:8765/gui/` | NiceGUI view of functions, dependencies, effects, and drift |
+| CLI for coding agents | `python skills/ailang/scripts/ailang.py parse <path>` | stdlib-only wrapper; needs the kernel running |
+| Editor LSP | `ailang-lsp --root <path>` | stdio JSON-RPC; hover shows the semantic skeleton |
+| MCP stdio | `ailang-mcp` | JSON-RPC 2.0 tools: `parse`, `query`, `schema`, `budget` |
 
 ```bash
-# ① Local web UI (needs pip install -e '.[webui]')
-ailang-server --ui                     # open http://127.0.0.1:8765/gui/
-#   enter project root → click "Parse project" → view function table & drift panel
-
-# ② Agent Skill (kernel must be running; script uses stdlib only)
-#   Load the skills/ailang/ directory into an agent that supports Agent Skills, or run manually:
 export AILANG_KERNEL_URL=http://127.0.0.1:8765
-python skills/ailang/scripts/ailang.py parse /abs/path/to/project
 python skills/ailang/scripts/ailang.py query --field effects --op contains --value network
-
-# ③ Editor LSP (needs pip install -e '.[lsp]')
-ailang-lsp --root /abs/path/to/project  # stdio JSON-RPC, mount in your editor; hover shows semantic skeleton
 ```
 
-### End-to-end demo
-
-No services or API keys needed — run "parse → query → drift → diagnostics" right after cloning:
+No API keys or external services are needed for a local run:
 
 ```bash
 python examples/end_to_end.py
 ```
 
-## Library usage example
+## Library usage
 
 ```python
 from ailang.contracts import Contract, ContractVerifier
-from ailang.diagnostics import DiagnosticStream
 
 contract = Contract("add", postconditions=[lambda r, a, b: r == a + b])
 result = ContractVerifier().repair(
-    lambda a, b: a - b,  # the AI-written broken version
+    lambda a, b: a - b,
     contract,
     args=(2, 3),
     fixer=lambda diags, fn: (lambda a, b: a + b),
@@ -150,116 +125,95 @@ contract = ContractSource(
     ),
 )
 result = TrustChecker(strict=True).check(contract)
-assert result.trusted is False  # ERROR: assumed obligations are rejected in strict mode
+assert result.trusted is False  # assumed obligations are rejected in strict mode
 assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 ```
 
-## Feature list (18 modules, all implemented)
+## Modules
 
 <details>
-<summary>P0 (MVP core)</summary>
+<summary>Core</summary>
 
-| Module | Feature | Basis |
-|---|---|---|
-| `diagnostics.py` | Machine-readable error protocol (structured JSON diagnostics, severity filtering, fix suggestions) | Rust diagnostics + Dafny verification feedback |
-| `contracts.py` | Function-level contract verification (pre/post/invariants) + auto-repair loop | Dafny/Lean/AlphaVerus |
-| `trust.py` | Contract trust: three-state obligations, stepwise generation, cross-validation, vacuous-contract alerts | Onus obligations + Calor |
-| `effects.py` | Effect annotations (explicit side effects, access control, parallel conflict analysis) | Quasar (COLM 2026) |
-| `constraints.py` | Constrained decoding grammar (validates AI semantic-layer output; **semantic layer only, never host code**) | LMQL / Outlines / Guidance |
+| Module | Responsibility |
+|---|---|
+| `diagnostics.py` | Structured JSON diagnostics, severity filtering, repair hints |
+| `contracts.py` | Function-level pre/post/invariant checks and repair loop |
+| `trust.py` | Three-state obligations, vacuity alerts, cross-validation |
+| `effects.py` | Side-effect annotations, access control, parallel conflict analysis |
+| `constraints.py` | Grammar validation for generated semantic-layer output (never host code) |
+| `adapter.py` / `multilang.py` | Python AST and tree-sitter parsers |
 
 </details>
 
 <details>
-<summary>P1 / P2</summary>
+<summary>Indexing, drift, and interfaces</summary>
 
-| Module | Feature | Basis |
-|---|---|---|
-| `uncertainty.py` | Uncertainty quantification (bound to obligation states + confidence + review queue) | Quasar conformal prediction |
-| `consistency.py` | Consistency guardian (independent source-fingerprint comparison, detects semantic drift) | AOCI + arXiv:2607.25431 |
-| `query.py` | Structured queries (by dependencies/effects, reproducible) | AOCI |
-| `taskview.py` | Task-conditioned views (slice semantics by tags) | Addy Osmani's analysis of AGENTS.md |
-| `tokenopt.py` | Token optimization grammar (compact encoding + human-review pretty rendering) | SimPy (ISSTA'24) |
-| `crosslang.py` | Cross-language unified semantic IR (multi-host emission + platform support) | BAML |
-| `history.py` | Semantic evolution history (decision versions and rationale) | ASE 2026 misleading-comment inference |
-
-</details>
-
-<details>
-<summary>Architecture hardening (P1 level)</summary>
-
-| Module | Feature | Basis |
-|---|---|---|
-| `ledger.py` | Contract ledger three-state reconciliation + two-level vacuity + anti-cheating weakening detection | Onus ledger + vacuity |
-| `symbols.py` | Cross-language stable symbol IDs + rename/move/drift classification | SCIP `symbol:role` |
-| `drift_report.py` | Drift Report/Test Suite/timeline + SARIF subset | Evidently three-layer architecture (structure only) |
-| `effect_rules.py` | Externally-defined effect rules, pure-stdlib parsing | ast-grep YAML rules |
-| `mcp_server.py` | Thin stdio MCP tool layer (zero logic forks) | MCP dual transports |
-| `server.py` / `webui.py` / `lsp.py` | Unified HTTP kernel + three entry-point adapters | Research §3/§6 |
+| Module | Responsibility |
+|---|---|
+| `consistency.py` | Per-file source fingerprint reconciliation; detects stale layer entries |
+| `query.py` | Structured queries over dependencies and effects |
+| `budget.py` | Token-budgeted function ranking with explainable reasons |
+| `schema.py` | Fixed XML layout (`minimal` / `standard` / `full`), skeleton-first with on-demand hydrate |
+| `ledger.py` | Obligation ledger reconciliation, two-level vacuity, weakened-contract detection |
+| `symbols.py` | Stable cross-language symbol IDs; rename/move/drift classification |
+| `drift_report.py` | Drift report, test suite, timeline, SARIF subset |
+| `effect_rules.py` | External YAML effect rules, stdlib-only parser |
+| `uncertainty.py` | Confidence and review queue tied to obligation state |
+| `taskview.py` | Tag-based slicing of the semantic layer |
+| `tokenopt.py` | Compact encoding with pretty rendering for review |
+| `crosslang.py` | Shared semantic IR across host languages |
+| `history.py` | Decision version history |
+| `server.py` / `webui.py` / `lsp.py` / `mcp_server.py` | Unified kernel and interface adapters |
 
 </details>
 
-## Experimental evidence (honest version)
+## Experimental results
 
-`experiments/results/*.md` are evaluation reports for the core hypothesis. Core hypothesis = **an AI-maintained semantic layer lets agents complete tasks faster or more accurately**.
+Reports live in [`experiments/results/`](experiments/results/). We test three prompt variants on the same tasks:
 
-| Scenario | Conclusion | Key numbers |
+| Variant | Contents |
+|---|---|
+| A | bare source snippet |
+| B2 | source + bare function-name list (~200 tokens) |
+| B | source + full ailang semantic layer |
+
+| Scenario | Result | Notes |
 |---|---|---|
-| Exploration / blind localization | ✅ Preliminary positive, reproduced across models | A 0% → B2 55–80% → B/BC ~100%; after anti-leak measures, beats plain API docs by +6(ds)/+3(glm) |
-| Multi-turn exploration speed | ⚠️ Partially holds; token overhead being fixed | Average turns 3.4→2.4 (−29%); full-layer context cost +46% (2424→3530) — context-side root cause fixed 2026-12-22 with budgeted minimal + on-demand hydrate (first-turn context 465 vs 909 tokens, −49%); partial re-run shows the same directional token saving |
-| Semantic-layer decay loop | ✅ Machine backstop reliable | Machine detected 8/8 (including silent decay that self-reported success); AI fix suggestions 40/40 actionable |
-| Review with source / missing-defect tasks | ❌ No gain, slightly negative | realbugs series: bare symbol list ≥ full layer; multibugs glm-5-3-flash B 62% < A 75% |
+| Exploration / blind localization | Preliminary positive | A 0% → B2 55–80% → B/BC ~100%; after anti-leak controls, +6(ds)/+3(glm) over plain API docs |
+| Multi-turn exploration speed | Mixed | Turns 3.4→2.4 (−29%), but full-layer context cost +46% (2424→3530); budgeted minimal + on-demand hydrate reduced first-turn context from 909 to 465 tokens (−49%) |
+| Drift detection | Reliable | 8/8 detected, including silent decay where the updater reported success |
+| Review / missing-defect tasks | No gain, slightly negative | realbugs: bare symbol list ≥ full layer; multibugs glm-5-3-flash B 62% < A 75% |
 
-**Limitations you must know**:
-- Small samples (mostly 5–15 tasks), a single self-built sample project, some model quota interruptions; the core hypothesis is **not yet fully validated on real, long-lived codebases**.
-- Historical FAIL rates are "character-level vocab judgment rates": LLM re-judging found 38.7% of 238 FAILs were vocab false positives; same-weight endpoint re-testing is still pending.
-- Domain mismatch carries negative-transfer risk (the semantic layer needs scope metadata).
+**Limitations**: small samples (mostly 5–15 tasks), one self-built sample project, some interrupted model runs. Historical FAIL rates used character-level vocabulary matching; LLM re-judging flagged 38.7% of 238 FAILs as false positives from the vocabulary, and same-weight re-evaluation is still pending. Do not treat a green test suite as evidence that the semantic layer improves accuracy.
 
-**Details**: [experiment report index](experiments/results/) and the [LLM judge re-weighting plan](experiments/results/llm-judge-reweight-plan.md).
+## Contributing
 
-## How the community can help
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/community-ab.md](docs/community-ab.md) for the crowdsourced A/B protocol. Both positive and negative results are welcome.
 
-This first release is experimental. The following are most needed (see `help wanted` issues):
+## Telemetry (optional, off by default)
 
-1. **Crowdsourced A/B validation**: run the three-arm comparison — bare source / bare symbol list / full semantic layer — with your own codebase and model, and submit a sanitized result package (with `--model` filled in). Toolchain and three-step guide: [docs/community-ab.md](docs/community-ab.md) (`python -m experiments.community.cli --help`). **Both positive and negative results are welcome**: the hypothesis is unvalidated, and isolated experiments already found "gains come mainly from navigation effects, with no incremental evidence for semantic mechanisms" — crowdsourcing exists precisely to separate the two. Results are submitted via GitHub issues/PRs (no automatic telemetry); **we especially welcome local-model results** — because strong cloud models may infer semantics from bare source, a locally deployed model might benefit more from an explicit semantic layer. This is an open question, not a premise.
-2. **Same-weight endpoint re-judging**: complete the 8 outstanding LLM-judge re-evaluations.
-3. **Python adapter enhancements**: support more complex project structures and contract inference in the AST adapter.
-4. **Editor plugins**: VS Code / JetBrains plugins based on the HTTP/LSP interfaces.
-5. **Token cost control**: the context-side +46% overhead is addressed via the default-minimal / budget-top-N / on-demand-hydrate discipline (see the `ailang` skill); a full A/B re-run is still blocked by the volunteer model quota. Never hand the semantic layer to lossy compression.
+- Disabled unless you set `AILANG_TELEMETRY=1` or write `{"enabled": true}` to `~/.ailang/telemetry.json`.
+- When enabled, metrics are written only to `~/.ailang/telemetry.jsonl`; nothing is uploaded.
+- Fields: event name, duration, ok/fail, error-code category, model name, token counts. No source code, file paths, prompts, answers, API keys, or environment variables.
 
-## Telemetry & privacy (optional, off by default)
-
-To improve experiments and tooling, the software can record **anonymous runtime metrics** — entirely your choice:
-
-- **Off by default**: without opting in, nothing is recorded and nothing leaves your machine.
-- **Local storage only**: when enabled, data is written only to `~/.ailang/telemetry.jsonl`; the software **never uploads**.
-- **Minimal fields**: only event name, duration, ok/fail, error-code category, model name, token counts. **Never collected**: source code, file paths, task prompts, model answers, API keys, or environment variables.
-- **You stay in control**: view status/counts, clear, export and decide yourself whether to share.
-
-Enable (either):
-```bash
-export AILANG_TELEMETRY=1            # environment variable
-# or write {"enabled": true} to ~/.ailang/telemetry.json
-```
-
-View / export / clear:
 ```bash
 curl http://127.0.0.1:8765/api/telemetry/status
 curl http://127.0.0.1:8765/api/telemetry/export
 curl -X DELETE http://127.0.0.1:8765/api/telemetry/clear
-python experiments/export_telemetry.py -o my-metrics.json   # review before deciding to share
+python experiments/export_telemetry.py -o my-metrics.json
 ```
 
 ## Development
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 504 tests
+.venv/bin/python -m pytest tests/ -q               # 504 tests
 .venv/bin/python -m pytest tests/ -q --cov=ailang  # 18 modules
 ```
 
-## Contributing
+## License
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Be aware this project uses **MITNC-1.0** ("MIT + No Claude"), which is **not OSI-approved** (source-available): it excludes Anthropic, PBC and affiliates from any use, training, fine-tuning, distillation, or evaluation of this project, while granting everyone else MIT-based permissive rights. The clause also constitutes a machine-readable TDM opt-out under EU DSM Directive Art. 4(3). GitHub will display it as a custom license.
+**MITNC-1.0** ("MIT + No Claude"), a source-available license: MIT-based permissive rights for everyone except Anthropic, PBC and its affiliates, who are excluded from use, copying, training, fine-tuning, distillation, and evaluation. It is not OSI-approved and includes a machine-readable TDM opt-out under EU DSM Directive Art. 4(3). GitHub displays it as a custom license. See [LICENSE](LICENSE).
 
-## Design document
+## Design notes
 
-See [docs/superpowers/specs/2026-12-19-ai-language-design.md](docs/superpowers/specs/2026-12-19-ai-language-design.md) (in Chinese).
+[docs/superpowers/specs/2026-12-19-ai-language-design.md](docs/superpowers/specs/2026-12-19-ai-language-design.md) (in Chinese).
