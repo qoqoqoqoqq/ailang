@@ -1,5 +1,6 @@
 # 交接规划：ailang 技能双轨化 —— 平台适配版为主，开源版改为「自带英文+声明式适配」
 
+> **历史文档（已被 2026-12-22「技能中文适配终局」取代）**：本文件记录的"双轨方案"已废弃（用户已放弃双轨，改为单一中文平台适配版）。其中「现状基线」仅为当时快照，勿当作当前状态；仓库 `qoqoqoqoqq/ailang` 已创建但代码尚未 push，下述"P2 发布已完成"表述不准确。
 > 交接时间：2026-12-22 · 前序会话已完成 v1→v5b description 迭代与首轮中文化适配
 > 读者：接手 AI。请先读本文件全文，再读 `.dsh/memory.md` 相关条目（用 wsmem search 检索「双版本」「触发率」「适配版」）。
 
@@ -42,7 +43,7 @@ DSH 本平台（运行时，不经 git 发布）
                                      "本平台特化说明 + 与开源基底的上游同步规则"
 ```
 
-**注意**：该交接记录写于开源仓库发布之前；仓库现已发布至 `https://github.com/qoqoqoqoqq/ailang`（owner 占位已替换，P2 发布已完成），所以当时的"开源文档"仅指仓库内 README/PLATFORM-ADAPTATION.md，落地成本低。
+**注意**：该交接记录写于开源仓库发布之前；GitHub 空仓 `https://github.com/qoqoqoqoqq/ailang` 已创建且 owner 占位已替换，但代码尚未 push（P2 发布未完成），所以当时的"开源文档"仅指仓库内 README/PLATFORM-ADAPTATION.md，落地成本低。
 
 ## 四、PLATFORM-ADAPTATION.md（开源版）应包含的内容模板
 

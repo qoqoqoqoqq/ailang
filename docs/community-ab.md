@@ -99,8 +99,8 @@ CLI 只做编排：动态加载适配器、生成三组题面、各跑一次、�
 
 - **默认只提交脱敏指标**：每条记录只含白名单字段
   `task_id / group / model / passed / input_tokens / output_tokens / latency_sec`。
-- **答案自愿附带**：只有显式 `--include-answers` 才写入答案，且打包前经路径/密钥脱敏
-  （绝对路径→`[path]`，`sk-...`/`AKIA...`/`*_KEY=value`→`[redacted]`）。
+- **答案自愿附带**：7 个必交字段之外，只有显式 `--include-answers` 才写入 `answer`，且打包前经路径/密钥脱敏
+  （绝对路径→`[path]`，`sk-...`/`AKIA...` 及 `ARK_API_KEY` / `API_KEY` / `SECRET_KEY` / `ACCESS_KEY` / `TOKEN` / `PASSWORD` 的 `KEY=value` 形式→`[redacted]`）。
 - **prompt 永不收集**：题面、源码片段、语义 XML、项目路径都不进 bundle。
 - **字段白名单即校验红线**：`submit` / `collect` 会拒绝含 `prompt`、`source_snippet`、
   `semantic_xml` 等非白名单字段的包。
@@ -111,7 +111,7 @@ CLI 只做编排：动态加载适配器、生成三组题面、各跑一次、�
 1. 首选 **GitHub issue 附件**：新建 issue，贴 `bundle.json` 附件，并简要写明模型名、
    任务数、是否附带答案，以及你的判定口径（一句话即可）。
 2. 或提 **PR**：把 bundle 放到 `experiments/results/community/` 下（同 PR 附简短说明）。
-3. **仓库当前未配远程时**：先本地跑 `collect` 汇总留档，等远程配置好后再补交；
+3. **若你使用的 fork/副本未配远程**：先本地跑 `collect` 汇总留档，等远程配置好后再补交；
    不要把包含绝对路径或密钥的原始文件提交。
 
 ## 五、中立说明

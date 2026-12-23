@@ -27,7 +27,7 @@
 2. `cli.py`：`python -m experiments.community.cli run --tasks <file> --adapter <file> --out <bundle.json> [--model <name>]` —— 贡献者提供自己的模型调用脚本/适配器与题库；`submit`/`collect` 子命令打包与汇总。CLI 只做编排，不内联任何模型密钥。
 3. `docs/community-ab.md`（参与指南）：如何准备题库、如何定义判定、三组怎么跑、隐私边界、提交方式（先 GitHub issue/PR 附件，仓库无远程时可先本地收集）。
 
-`tools/ab_template.py`：给贡献者的最小可改模板（题库 JSON schema + 判定示例 + 模型适配器接口），降低门槛。
+`experiments/community/ab_template.py`：给贡献者的最小可改模板（题库 JSON schema + 判定示例 + 模型适配器接口），降低门槛。
 
 ## 哪些是我的判断（用户未明说，我补的推理）
 
