@@ -1,7 +1,7 @@
 # ailang — An attachable semantic language for AI to read and write
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![CI](https://github.com/REPLACE_WITH_OWNER/ailang/actions/workflows/ci.yml/badge.svg)](https://github.com/REPLACE_WITH_OWNER/ailang/actions/workflows/ci.yml)
+[![CI](https://github.com/qoqoqoqoqq/ailang/actions/workflows/ci.yml/badge.svg)](https://github.com/qoqoqoqoqq/ailang/actions/workflows/ci.yml)
 
 **English** | [简体中文](README.zh-CN.md)
 

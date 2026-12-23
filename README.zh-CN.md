@@ -1,7 +1,7 @@
 # ailang — 面向 AI 读写的外挂式语义语言
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![CI](https://github.com/REPLACE_WITH_OWNER/ailang/actions/workflows/ci.yml/badge.svg)](https://github.com/REPLACE_WITH_OWNER/ailang/actions/workflows/ci.yml)
+[![CI](https://github.com/qoqoqoqoqq/ailang/actions/workflows/ci.yml/badge.svg)](https://github.com/qoqoqoqoqq/ailang/actions/workflows/ci.yml)
 
 [English](README.md) | **简体中文**
 

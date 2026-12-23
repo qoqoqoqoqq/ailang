@@ -29,4 +29,4 @@
 - 核心假设（语义层让 agent 更快/更准）尚未在真实长期演化代码库上完整验证；隔离实验显示收益主要来自导航效应
 - 样本量小、单一自建样本项目；语义契约的 LLM 补全（`ContractEnricher`）留了扩展点未实现
 
-[0.1.0]: https://github.com/REPLACE_WITH_OWNER/ailang/releases/tag/v0.1.0
+[0.1.0]: https://github.com/qoqoqoqoqq/ailang/releases/tag/v0.1.0

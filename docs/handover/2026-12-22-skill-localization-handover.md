@@ -42,7 +42,7 @@ DSH 本平台（运行时，不经 git 发布）
                                      "本平台特化说明 + 与开源基底的上游同步规则"
 ```
 
-**注意**：开源仓库从未真正发布到 GitHub（记忆：owner 占位 `REPLACE_WITH_OWNER`，P2 发布待办未完成），所以"开源文档"现阶段就是仓库内 README/PLATFORM-ADAPTATION.md，落地成本低。
+**注意**：该交接记录写于开源仓库发布之前；仓库现已发布至 `https://github.com/qoqoqoqoqq/ailang`（owner 占位已替换，P2 发布已完成），所以当时的"开源文档"仅指仓库内 README/PLATFORM-ADAPTATION.md，落地成本低。
 
 ## 四、PLATFORM-ADAPTATION.md（开源版）应包含的内容模板
 
