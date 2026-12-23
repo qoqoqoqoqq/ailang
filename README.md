@@ -94,6 +94,8 @@ python examples/end_to_end.py
 
 For context-heavy work, `/api/budget` ranks functions inside a token budget and `/api/schema` returns a skeleton with on-demand expansion of individual functions — so an agent gets the map first, and the details only where it needs them.
 
+The agent skill under `skills/ailang` is tuned for the **DeepSeek Harness** platform: its trigger description, truncation behavior, and native tool wiring follow that platform's rules. On another AI platform you adapt it yourself — the [adaptation guide](docs/platform-adaptation.md) lists what to redo, the Chinese/English findings, and the porting steps.
+
 ## What the experiments actually show
 
 Reports live in [`experiments/results/`](experiments/results/). Each run compares three prompt variants on the same task:

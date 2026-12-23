@@ -94,6 +94,8 @@ python examples/end_to_end.py
 
 上下文吃紧的场景，`/api/budget` 在 token 预算内给函数排序，`/api/schema` 返回骨架并支持按函数名展开——先拿地图，需要哪块细节再展开哪块。
 
+`skills/ailang` 下的技能是为 **DeepSeek Harness** 平台调校的：触发描述、截断行为、原生工具对接都按该平台的规则来。换其他 AI 平台需要自己适配——[适配指南](docs/platform-adaptation.md)列出了要重做的部分、中英文实测结论和移植步骤。
+
 ## 实验实际测到了什么
 
 报告在 [`experiments/results/`](experiments/results/)。每轮在同一批任务上对比三种题面：
