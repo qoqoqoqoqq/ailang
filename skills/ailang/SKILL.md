@@ -5,7 +5,7 @@ compatibility: Requires the ailang kernel running locally (HTTP, default http://
 metadata:
   version: "0.9.0"
   locale: zh-CN-platform-adapted
-description: "给 AI 用的代码语义地图：函数签名、调用关系、副作用，支持 Python/TS/Rust/Go/C。要看懂或改动已有项目的代码时先用它摸底——不管用户怎么说：看不懂想弄明白（这个函数是干嘛的、这段代码什么意思、梳理结构、谁调用了 X）、嫌慢想提速、结果不对或有 bug 要修、加功能或加缓存、想优化改进、重做、你看着办——查谁会受影响、有无现成函数可复用、哪些有副作用；熟悉的项目和小改动也一样。也用于按预算出函数地图、语义层 drift 对账。🔴 带 .ailang/ 的项目改完代码必须刷新语义层。不要用于：纯文案/README、纯格式改写、只改一个值、根因与位置已明确的局部修复、已批准计划的执行阶段、纯图片/CSS 类提速、带宽等基础设施类提速、代码质量点评、从零新建、安全审计主任务（→security-audit）。内核是否在线先跑 status，几秒即知。"
+description: "给 AI 用的代码语义地图与维护流程：函数签名、调用关系、副作用，支持 Python/TS/Rust/Go/C。要看懂或改动已有项目的代码时先用它摸底——不管用户怎么说：看不懂想弄明白（这个函数是干嘛的、这段代码什么意思、梳理结构、谁调用了 X）、嫌慢想提速、结果不对或有 bug 要修、加功能或加缓存、想优化改进、重做、你看着办——查谁会受影响、有无现成函数可复用、哪些有副作用；熟悉的项目和小改动也一样。也用于按预算出函数地图、语义层 drift 对账。🔴 带 .ailang/ 的项目改完代码必须刷新语义层。不要用于：纯文案/README、纯格式改写、只改一个值、根因与位置已明确的局部修复、已批准计划的执行阶段、纯图片/CSS 类提速、带宽等基础设施类提速、代码质量点评、从零新建、安全审计主任务（→security-audit）。内核是否在线先跑 status，几秒即知。"
 ---
 
 # ailang 语义层技能
@@ -52,6 +52,7 @@ python scripts/ailang.py status   # 期望输出 {"status": "ok", ...}
 ### 其他入口（同一内核，逻辑不分叉）
 
 HTTP 内核有三个适配器；本技能是 Agent-Skill 适配器。按场景选择：
+- **DSH 原生工具 `ailang`**（本插件常驻注册，无需先加载本技能）：`action=status / budget / query / schema / parse`，直接调用同一 HTTP 内核；`budget` 输出内联 `text` 签名与 `query_hit` 分层，省去 shell 调 CLI 且避免「只给位置」导致反复读文件。日常看懂/定位代码优先用它；本技能负责漂移、账本、诊断等完整流程。
 - **MCP 客户端**（客户端支持 MCP 时优先——免去 shell 调 CLI 的开销）：`ailang-mcp` 是 stdio JSON-RPC 2.0 服务，暴露四个只读工具 `parse / query / schema / budget`。配置客户端启动 `ailang-mcp` 并直接调用这些工具。
 - **本地 Web UI**：`ailang-server --ui` 然后打开 `http://127.0.0.1:8765/gui/`，解析项目并查看函数表 / 漂移面板 / 账本面板。
 - **编辑器 LSP**：`ailang-lsp`（stdio），悬停显示语义骨架。

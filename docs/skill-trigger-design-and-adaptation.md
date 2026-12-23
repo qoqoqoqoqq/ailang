@@ -111,7 +111,21 @@ pushy 的触发（「不管用户怎么说」「熟悉的项目和小改动也�
 4. 重跑盲测；只有 pass_rate 更高且无关键断言回退才更新 current_best。
 5. 更新 `history.json`（新条目 + parent 指向当前版本），同步两处副本，提交。
 
-## 六、反自欺清单
+## 六、2026-12-23 复核：盲测分数接近上限，瓶颈转到「加载后是否使用」
+
+v11 的 92/92 盲测与真实路由基线并不矛盾，但两者的测量对象不同，必须分开看：
+
+- **盲测（92/92）**：去标识评审员只看 description 文本、且被要求「不假设其他技能存在」，测的是文本覆盖度。
+- **真实路由基线**（`skills/ailang/evals/real-routing-baseline-v11.json`）：完整技能目录（含 `systematic-debugging` / `security-audit` / `subagent-driven-development` / `copywriting` 等竞争技能）下，46 题各 1 次有效运行，28 正例全部加载 `ailang`、18 反例 0 误触发（46/46；Q1 首次代理返回 null 后补跑确认）。方向说明 v11 描述没有触发缺陷，**继续堆描述迭代的边际收益很低**。
+- **新瓶颈：加载不等于使用**。真实项目探针（`C:\gotmp\tg-search`）中，一句「搜索逻辑是怎么工作的」确实加载了 `ailang`，但加载后没有执行 `status` / `parse`，直接转去 glob/grep；另一句「搜索接口偶尔返回空结果」被 `systematic-debugging` 接走。外部研究也支持「给了语义工具仍默认 grep」的现象（[LSP vs grep 测量研究](https://arxiv.org/html/2608.13568v1)：自由选择时语义工具使用率 0–6%，[结构索引因果消融](https://arxiv.org/html/2606.22417v1)：在多文件改动上才有统计显著的解决率收益）。
+
+因此本轮不改动已 46/46 验证的 v11 描述，而改进入口与输出：
+
+1. **把高频语义检索做成 DSH 常驻原生工具 `ailang`**（`dsh-ailang-skill/lib/semantic.js`）：`status / budget / query / schema / parse`，模型无需先加载技能就能调用；输出内联签名与依赖边（`text`），避免只给位置导致反复读文件——对应 LSP 研究「返回行内容而非仅位置」的可操作修复方向。
+2. **内核 `/api/budget` 响应补 `query_hit` 字段**（`src/ailang/server.py`）：此前命中层排序在内核里生效，但 HTTP 响应没暴露该字段，消费方无法解释为何某函数排在最前；现与 `RankedItem.query_hit` 对齐，`tests/test_server.py` 加了命中层断言。
+3. **评测方法补真实路由层**：官方指南要求 60/40 训练/留出划分、每条 3 次取触发率并按留出集选版（[agentskills 指南](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/optimizing-descriptions.mdx)、[sensorloop](https://sensorloop.dev/loops/skill-trigger-eval/)）；生产环境实验显示一次基于误报/漏报的重写就能拿到大部分收益，其余设计选择影响 <0.5%（[描述优化论文](https://arxiv.org/abs/2606.30775)）。本轮基线只有每条 1 次有效运行，只能作方向信号，不能当统计显著的触发率；后续若再调描述，必须先建留出集 + 3 次重复 + 真实加载判据。
+
+## 七、反自欺清单
 
 - pytest 全绿只证明代码没写错，不证明触发设计有效；触发有效性只由盲测数据证明。
 - 盲测通过率只对评测集覆盖的措辞分布有效；对抗式 near-miss 就是用来戳破「过拟合到已有措辞」的。

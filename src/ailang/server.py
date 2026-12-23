@@ -368,6 +368,7 @@ def budget(req: BudgetRequest) -> dict[str, Any]:
                 "score": item.score,
                 "reasons": list(item.reasons),
                 "token_cost": item.token_cost,
+                "query_hit": item.query_hit,
                 "text": item.text,
             }
             for item in selection.selected

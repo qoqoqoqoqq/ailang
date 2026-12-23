@@ -219,6 +219,9 @@ def test_budget_endpoint_query_hit_changes_ranking(sample_project):
     names_base = [s["name"] for s in base["selected"]]
     names_hit = [s["name"] for s in hit["selected"]]
     assert names_hit.index("helper") <= names_base.index("helper")
+    assert hit["selected"][0]["name"] == "helper"
+    assert hit["selected"][0]["query_hit"] is True
+    assert all(s["query_hit"] is False for s in hit["selected"][1:])
 
 
 def test_schema_endpoint_renders_context(sample_project):

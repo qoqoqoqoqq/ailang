@@ -42,7 +42,8 @@ Request:
 ```
 - `budget` is required (int ≥ 0); `root` omitted → most recent parsed draft.
 - `query` is optional; matched functions get a ranking bonus (+15). Same field/op as `/api/query`.
-- Response: `{"budget":N, "estimated_tokens":N, "total_score":N, "selected":[{name, score, reasons:[str], token_cost:N, text:"name|params|effects"}]}`.
+- Response: `{"budget":N, "estimated_tokens":N, "total_score":N, "selected":[{name, score, reasons:[str], token_cost:N, query_hit:bool, text:"name|params|effects"}]}`.
+- `query_hit`: whether the function matched `query`; all hits rank ahead of non-hits when `query` is provided.
 
 ## POST /api/schema
 
