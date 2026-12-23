@@ -64,6 +64,16 @@
 | issue 管理 | [actions/stale](https://github.com/actions/stale)（1745★）豁免 `help wanted`/`good first issue` | 调研 §7 |
 | 贡献者认可 | [all-contributors](https://github.com/all-contributors/app)（644★）+ [Contributor Covenant](https://github.com/EthicalSource/contributor_covenant) | 调研 §7 |
 
+### P3 级（多人 / 多 AI 协同，2026-12-23 立项）
+
+目标：让多人、多 AI 在同一个长期演化代码库上共享**只读语义服务**与**提交前语义门禁**，同时把「源码+Git」保留为唯一真相源。远程 MCP 只承担语义查询与漂移报告，**不承担代码提交、合并或语义层并发写入**（多人协作的提交/PR 留给 Git 托管平台；DSH 侧已有 `mcp-manager`、Forge worktree/change-request 与 LiveShare 等专门机制，不重复造轮子）。
+
+| 方向 | 落地要点 | 约束与验收 |
+|---|---|---|
+| 远程共享语义服务 + Streamable HTTP MCP | 给 `ailang-mcp` 增加 Streamable HTTP 传输并复用内核缓存；DSH 侧用 config-only MCP bundle（`@deepseek-ai/dsh-mcp-client`）挂载，不放开写工具 | 当前 `_CACHE` 是进程内单字典、`_resolve_draft` 会猜「最近一次解析项目」，共享服务必须按 `repo@commit` 隔离命名空间并加鉴权，禁止歧义回退；业务逻辑零分叉 |
+| 提交前漂移门禁 | 把 `check-drift` / `drift-report` 接进 CI/PR：源码与 `.ailang/semantic-layer.json` 不一致则阻塞，输出 SARIF 子集 | 门禁只报告与拦截，不自动改语义层或提交；保留逐文件 `per_file_observed` 对账以区分正常演化 |
+| 共享设计决策历史（可选） | `history.EvolutionHistory` 落盘为可 diff 文件并经 PR 审核，补 HTTP/MCP 只读查询 | 不做远程自动合并；`DecisionRecord` 目前仅内存态，无 HTTP 端点，需先解决持久化与并发审核 |
+
 ### 明确不做 / 红线
 
 | 项目 | 原因 | 处理方式 |
@@ -74,6 +84,7 @@
 | [Langfuse](https://github.com/langfuse/langfuse) | NOASSERTION 非纯开源许可 | 仅竞品参照，不引入 |
 | C 作为公共底座 | 高层语义转 C 丢失；FFI 支持≠语义互通；与「不另起炉灶」冲突 | C 只作宿主语言，底座是 `SemanticIR` |
 | [LLVM IR](https://github.com/llvm/llvm-project) / [scip-clang](https://github.com/sourcegraph/scip-clang) 默认路径 | 过重、需编译数据库，与外挂轻量定位冲突 | 仅作架构参照 / 可选重精度档 |
+| 远程 MCP 服务器代做提交/合并/语义层并发写 | 源码+Git 是唯一真相源，`.ailang/` 是派生草稿；`SemanticLayerStore.save()` 整份覆盖无锁无 CAS，并发写会静默丢更新 | 提交/PR 留给 Git 托管平台；MCP 仅只读语义查询 + 漂移报告/门禁 |
 
 ---
 

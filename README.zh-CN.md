@@ -288,3 +288,8 @@ python experiments/export_telemetry.py -o my-metrics.json   # 导出后自行检
 
 技能触发词的设计方法论、去标识盲测流程与跨平台/语言适配规则，供 AI agent 与贡献者参考：
 [docs/skill-trigger-design-and-adaptation.md](docs/skill-trigger-design-and-adaptation.md)。
+
+## 记忆层 × 语义层配合
+
+不同人/团队可能使用不同记忆插件或记忆文件格式。分工原则、窄注入与检索式配置、以及任意记忆层的接入方法见
+[docs/memory-layer-integration.md](docs/memory-layer-integration.md)。

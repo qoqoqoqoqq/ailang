@@ -80,6 +80,7 @@ HTTP 内核有三个适配器；本技能是 Agent-Skill 适配器。按场景�
    - **大项目（数百函数）：只用 `budget`，或 `schema --max-functions N`。** 不限额时，`schema` context 模式无论 `--inclusion` 取什么都输出*完整*骨架：1035 函数的项目连 `minimal` 都有 ~674 KB（~190k token），`standard` ~830 KB。`minimal` 只是丢弃 contracts/obligations 段——它是细节级别，**不是**尺寸限制。唯一有效的尺寸控制是 `budget` 和 `schema --max-functions`。
    - 从 `budget` 开始（建议 800–1500 token）；只在需要 XML 骨架形态时用限额 `schema`。绝不默认 `full`。
    - 加 `--query` 让排名偏向当前任务（命中函数有加分；输出带可解释的 `reasons`）。
+   - **语义地图 → 记忆联动**：拿到 `budget` / `query` 的命中函数名后，用 `mem_search` 以「函数名 + 当前任务意图」查一次跨会话记忆（如 `_site_stats 首页慢查询缓存为什么这么设计`），优先采纳 `decision` / `bugfix` / `gotcha` 类条目（为什么这么设计、踩过什么坑、被否决的方案）。纯函数名会混入过程记录，务必带上任务意图。记忆回答「为什么」，语义地图回答「现在是什么」；记忆里的函数名/行号可能与源码不符，引用前先用 `ailang query` 确认仍存在。不要把语义层输出写回记忆。
    - 只有真正需要某个函数的完整语义时才调 `schema --hydrate <fn>`。
    - `budget` 的 `estimated_tokens` 是硬上限（chars // 4）；`schema --max-functions` 按同一语义排名保留 top-N，`--json` 模式下报告 `total_functions` / `selected_functions`。`schema` 直接输出纯 XML 以省转义开销（要完整响应用 `--json`）。
    - 注意：HTTP `/api/schema` 尚未填充 `<contracts>` / `<obligations>` 段（响应中为空）；hydrate 仍返回骨架 + 副作用。真正的契约逻辑用 `ledger`（第 9 步）或库 API（见「能力边界」）。
