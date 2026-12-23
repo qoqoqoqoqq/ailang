@@ -220,7 +220,7 @@ assert result.diagnostics[0].code.value == "CONTRACT_UNTRUSTED"
 
 This first release is experimental. The following are most needed (see `help wanted` issues):
 
-1. **Crowdsourced A/B validation**: run the three-arm comparison — bare source / bare symbol list / full semantic layer — with your own codebase and model, and submit a sanitized result package. Toolchain and three-step guide: [docs/community-ab.md](docs/community-ab.md) (`python -m experiments.community.cli --help`). **Both positive and negative results are welcome**: the hypothesis is unvalidated, and isolated experiments already found "gains come mainly from navigation effects, with no incremental evidence for semantic mechanisms" — crowdsourcing exists precisely to separate the two.
+1. **Crowdsourced A/B validation**: run the three-arm comparison — bare source / bare symbol list / full semantic layer — with your own codebase and model, and submit a sanitized result package (with `--model` filled in). Toolchain and three-step guide: [docs/community-ab.md](docs/community-ab.md) (`python -m experiments.community.cli --help`). **Both positive and negative results are welcome**: the hypothesis is unvalidated, and isolated experiments already found "gains come mainly from navigation effects, with no incremental evidence for semantic mechanisms" — crowdsourcing exists precisely to separate the two. Results are submitted via GitHub issues/PRs (no automatic telemetry); **we especially welcome local-model results** — because strong cloud models may infer semantics from bare source, a locally deployed model might benefit more from an explicit semantic layer. This is an open question, not a premise.
 2. **Same-weight endpoint re-judging**: complete the 8 outstanding LLM-judge re-evaluations.
 3. **Python adapter enhancements**: support more complex project structures and contract inference in the AST adapter.
 4. **Editor plugins**: VS Code / JetBrains plugins based on the HTTP/LSP interfaces.
@@ -252,7 +252,7 @@ python experiments/export_telemetry.py -o my-metrics.json   # review before deci
 ## Development
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 502 tests
+.venv/bin/python -m pytest tests/ -q          # 504 tests
 .venv/bin/python -m pytest tests/ -q --cov=ailang  # 18 modules
 ```
 

@@ -12,9 +12,10 @@
   2) 跑 `python -m experiments.community.cli run --tasks 题库.json
      --adapter 本文件.py --model 你的模型名 --out bundle.json
      [--include-answers]`；
-  3) 提交 bundle：GitHub issue 附件或 PR；别人用
+  3) 提交 bundle：GitHub issue 附件或 PR（务必写明 --model 模型名）；别人用
      `python -m experiments.community.cli collect bundle1.json bundle2.json`
-     汇总对比。仓库未配远程时先本地 collect 留档。
+     汇总对比（会列出每个 bundle 的 model 字段，确认贡献者所用模型）。
+     若你使用的 fork/副本未配远程，先本地 collect 留档。
 
 隐私：key 只从环境变量读取，绝不写进本文件；prompt 永不进 bundle；
 答案默认不收，只有显式 --include-answers 才脱敏附带。

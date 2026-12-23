@@ -220,6 +220,8 @@ def validate_bundle(bundle: Any) -> tuple[list[str], list[str]]:
         missing = sorted(set(BUNDLE_FIELDS) - set(record))
         if missing:
             errors.append(f"{label} 缺少必交字段 {missing}")
+        if not str(record.get("model", "")).strip():
+            errors.append(f"{label}.model 不能为空（必须写明贡献者使用的模型，否则无法按模型归因）")
         if not isinstance(record.get("passed"), bool):
             errors.append(f"{label}.passed 应为布尔值")
         for field in ("input_tokens", "output_tokens"):
@@ -309,12 +311,29 @@ def print_comparison(summary: dict[str, Any]) -> None:
         print("（无记录可汇总）")
 
 
+def print_model_summary(bundles: list[dict[str, Any]]) -> None:
+    """按模型汇总各 bundle 的任务数与记录数，便于确认贡献者所用模型。"""
+    models: dict[str, dict[str, set[str]]] = {}
+    for bundle in bundles:
+        for item in bundle.get("records", ()):
+            name = str(item.get("model", "")).strip() or "(未填写)"
+            slot = models.setdefault(name, {"task_ids": set(), "groups": set()})
+            slot["task_ids"].add(str(item.get("task_id", "")))
+            slot["groups"].add(str(item.get("group", "")))
+    if not models:
+        return
+    print("模型来源（仅来自经校验的 bundle.model 字段，不联网识别）：")
+    for name, info in sorted(models.items()):
+        print(f"  - {name}: {len(info['task_ids'])} 个任务 / 组 {','.join(sorted(info['groups']))}")
+
+
 def cmd_collect(args: argparse.Namespace) -> int:
     bundles = [_read_json(path) for path in args.bundles]
     for path, bundle in zip(args.bundles, bundles):
         errors, _warnings = validate_bundle(bundle)
         if errors:
             raise ValueError(f"{path} 校验失败: {'; '.join(errors)}")
+    print_model_summary(bundles)
     summary = summarize(bundles)
     print_comparison(summary)
     if args.out:
@@ -336,7 +355,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run = subparsers.add_parser("run", help="跑三组 A/B 并生成脱敏 bundle")
     p_run.add_argument("--tasks", required=True, help="题库 JSON 路径")
     p_run.add_argument("--adapter", required=True, help="贡献者适配器 .py 路径")
-    p_run.add_argument("--model", default="", help="模型名（写入记录，便于按模型对比）")
+    p_run.add_argument("--model", required=True, help="模型名（必填，写入每条记录，便于确认贡献者所用模型并按模型对比）")
     p_run.add_argument("--out", required=True, help="输出 bundle.json 路径")
     p_run.add_argument(
         "--include-answers", action="store_true",

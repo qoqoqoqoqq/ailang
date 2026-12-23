@@ -23,7 +23,7 @@
 - 统一内核 11 个 API 端点（parse/query/check-drift/budget/schema/symbols/effect-rules/drift-report/ledger…）
 - 可选匿名遥测（默认关闭、仅本地存储、绝不联网上传）
 - 众包 A/B 验证工具链（三组对照：裸源码 / 裸符号清单 / 完整语义层）
-- 502 个 pytest 测试全部通过
+- 504 个 pytest 测试全部通过
 
 ### 已知局限（诚实声明）
 - 核心假设（语义层让 agent 更快/更准）尚未在真实长期演化代码库上完整验证；隔离实验显示收益主要来自导航效应

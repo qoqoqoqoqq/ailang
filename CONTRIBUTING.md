@@ -28,7 +28,7 @@ pip install -e '.[all]'        # 国内网络加 -i https://pypi.tuna.tsinghua.e
 
 ## 最需要的贡献（help wanted）
 
-1. **众包 A/B 验证**：用自己的代码库和模型跑三组对照，提交脱敏结果包——**可正可负都欢迎**，负结果同样是有效贡献。指南见 [docs/community-ab.md](docs/community-ab.md)。
+1. **众包 A/B 验证**：用自己的代码库和模型跑三组对照，提交脱敏结果包（须填 `--model` 模型名，云端/本地请标注）——**可正可负都欢迎**，负结果同样是有效贡献；特别欢迎本地部署模型的结果，以检验「云端能力强时语义层增量被掩盖、本地模型收益是否更大」这一开放问题。指南见 [docs/community-ab.md](docs/community-ab.md)。
 2. 同权重端点重判、Python adapter 增强、编辑器插件、token 成本控制（见 README「需要社区帮忙」）。
 3. 文档与翻译（如 README 其他语言版本）。
 

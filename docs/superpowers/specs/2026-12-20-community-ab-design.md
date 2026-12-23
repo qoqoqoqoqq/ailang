@@ -24,7 +24,7 @@
 新增 `experiments/community/` 包，三个入口：
 
 1. `experiment.py`（核心，纯逻辑）：`build_contexts(source_snippet, symbols, semantic_xml)` 生成三组题面；`run_ab(task_id, call_model, groups, judge)` 对每组各跑一次，返回 `CommunityRecord` 列表；`redact(text)` 去路径/密钥；`make_bundle(records, *, include_answers=False)` 产出脱敏 JSON 包；`summarize(bundles)` 复用 `compare_groups` 汇总多个包。
-2. `cli.py`：`python -m experiments.community.cli run --tasks <file> --adapter <file> --out <bundle.json> [--model <name>]` —— 贡献者提供自己的模型调用脚本/适配器与题库；`submit`/`collect` 子命令打包与汇总。CLI 只做编排，不内联任何模型密钥。
+2. `cli.py`：`python -m experiments.community.cli run --tasks <file> --adapter <file> --model <name> --out <bundle.json> [--include-answers]` —— `--model` 必填并写入每条记录，便于确认贡献者所用模型；`submit` 拒绝空模型名，`collect` 列出模型来源。贡献者提供自己的模型调用脚本/适配器与题库；`submit`/`collect` 子命令打包与汇总。CLI 只做编排，不内联任何模型密钥。
 3. `docs/community-ab.md`（参与指南）：如何准备题库、如何定义判定、三组怎么跑、隐私边界、提交方式（先 GitHub issue/PR 附件，仓库无远程时可先本地收集）。
 
 `experiments/community/ab_template.py`：给贡献者的最小可改模板（题库 JSON schema + 判定示例 + 模型适配器接口），降低门槛。

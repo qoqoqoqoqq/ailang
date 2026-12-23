@@ -15,6 +15,14 @@ from experiments.community.experiment import (
     summarize,
     to_experiment_records,
 )
+from experiments.community.cli import (
+    build_parser,
+    cmd_collect,
+    cmd_run,
+    cmd_submit,
+    print_model_summary,
+    validate_bundle,
+)
 from experiments.metrics import compare_groups
 
 
@@ -234,3 +242,53 @@ def test_empty_inputs():
     assert not to_experiment_records([])
     ctx = build_contexts("", [], "")
     assert set(ctx) == {"A", "B2", "B"}
+
+
+# ── 7. CLI：模型名必填、收集侧可见 ───────────────────────────────────────────
+
+
+def test_run_requires_model_and_submit_rejects_blank_model(tmp_path):
+    tasks = tmp_path / "tasks.json"
+    tasks.write_text(
+        '[{"task_id":"T1","question":"q","source_snippet":"def f(): pass",'
+        '"symbols":["f"],"semantic_xml":"<ailang_context/>"}]',
+        encoding="utf-8",
+    )
+    adapter = tmp_path / "adapter.py"
+    adapter.write_text(
+        "def call_model(prompt): return ('f', 10, 2, 0.1)\n"
+        "def judge(task_id, answer): return True\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "bundle.json"
+    # --model 为必填
+    try:
+        build_parser().parse_args(["run", "--tasks", str(tasks), "--adapter", str(adapter), "--out", str(out)])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("缺少 --model 时不应通过参数解析")
+
+    # submit 拒绝空模型名
+    bundle = make_bundle([_rec(model="")])
+    errors, _ = validate_bundle(bundle)
+    assert any("model" in e for e in errors)
+
+    # 正常写入并校验
+    assert cmd_run(build_parser().parse_args([
+        "run", "--tasks", str(tasks), "--adapter", str(adapter),
+        "--model", "qwen3-coder-30b (local)", "--out", str(out),
+    ])) == 0
+    assert cmd_submit(build_parser().parse_args(["submit", str(out)])) == 0
+    import json
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert {r["model"] for r in data["records"]} == {"qwen3-coder-30b (local)"}
+
+
+def test_collect_reports_model_sources(capsys):
+    bundles = [make_bundle([_rec(model="doubao-seed-2-1-lite"), _rec(model="qwen3-coder-30b (local)")])]
+    print_model_summary(bundles)
+    text = capsys.readouterr().out
+    assert "模型来源" in text
+    assert "doubao-seed-2-1-lite" in text
+    assert "qwen3-coder-30b (local)" in text
