@@ -13,12 +13,12 @@
 
 | 路径 | 角色 | 当前状态 |
 |---|---|---|
-| `C:\wwwroot\skills\ailang\SKILL.md` | 开源发布源（英文正文，1009 字符双语 description，v0.4.0） | commit `e466343` 后未再动 |
-| `C:\wwwroot\skills\ailang\evals\history.json` | v1→v5b 盲测曲线（29/29 = v5b） | 与开源版同步 |
-| `C:\Users\陈\.dsh\plugins\dsh-ailang-skill\skills\ailang\SKILL.md` | DSH 运行时适配版（正文已中文化，locale 标记 `zh-CN-platform-adapted`） | 上一轮已完成 |
+| `skills/ailang/SKILL.md`（仓库根相对路径） | 开源发布源（英文正文，1009 字符双语 description，v0.4.0） | commit `e466343` 后未再动 |
+| `skills/ailang/evals/history.json` | v1→v5b 盲测曲线（29/29 = v5b） | 与开源版同步 |
+| `~\.dsh\plugins\dsh-ailang-skill\skills\ailang\SKILL.md`（DSH 运行时，非 git 跟踪） | DSH 运行时适配版（正文已中文化，locale 标记 `zh-CN-platform-adapted`） | 上一轮已完成 |
 | 同目录 `PLATFORM-ADAPTATION.md` | 适配差异清单 + 同步规则 | 上一轮已完成 |
 | `~\.dsh\plugins` 与 `OneDrive\文档\deepseek-harness\default-workspace\plugins` | **同一位置**（无独立副本），运行时只有一份 | 已核实 |
-| `C:\wwwroot\experiments\prompt-enhance\ailang-description-versions-*.json` | 盲测数据 v2/v3/v4/v5/v5b | 齐全 |
+| `experiments/prompt-enhance/ailang-description-versions-*.json` | 盲测数据 v2/v3/v4/v5/v5b | 齐全 |
 
 关键事实：description 1009 字符（规范上限 1024）；29-prompt 去标识盲测是 description 变更的**强制门槛**（正例 ≥29/29 且 E4「已批准 plan 继续执行」不误触发）；v5 曾因删触发短语回退 D1（「继续推进开发」）被拒。
 
@@ -72,7 +72,7 @@ DSH 本平台（运行时，不经 git 发布）
 3. 撰写开源版 `PLATFORM-ADAPTATION.md`（第四节模板）+ README 加「Localization」节——**新 commit，不重写历史**。
 4. 同步改写运行时副本的 `PLATFORM-ADAPTATION.md`（改为"上游同步规则"视角，引用开源版）。
 5. 若决策点 A 选路径 1：适配版 description 换中文短语 → 盲测（新中文正例加入 eval 集）→ 达标落地 → 更新 history.json。
-6. 收尾：wsmem 更新「双版本策略」条目；`C:\wwwroot` 走 git commit；运行时副本不需要 commit（非 git）。
+6. 收尾：wsmem 更新「双版本策略」条目；在仓库根走 git commit；运行时副本不需要 commit（非 git）。
 
 ## 七、红线（接手 AI 不可违反）
 

@@ -29,7 +29,7 @@
 
 ## 维护规则
 
-1. **仓库 `C:\wwwroot\skills\ailang` 是唯一事实源**，git 跟踪；本目录（DSH 插件运行时）与之逐字节同步（scripts/references/evals 哈希一致，SKILL.md 逐字一致）。
+1. **仓库 `skills/ailang` 是唯一事实源**（仓库根相对路径），git 跟踪；本目录（DSH 插件运行时）与之逐字节同步（scripts/references/evals 哈希一致，SKILL.md 逐字一致）。
 2. **description 任何变更必须重跑盲测**（29-prompt 去标识盲测，正例 100%、反例 0 误触发，见 `evals/history.json`）；禁止未盲测删触发短语（v5 曾删词导致「继续推进开发」类 prompt 回退）。
 3. 内核端点变更时先改 `references/api-contract.md`（英文），再同步 SKILL.md 中文正文中的相应表述。
 4. 触发设计的完整方法论（意图类别、排除项纪律、去标识盲测流程、适配工作流）见仓库文档 [docs/skill-trigger-design-and-adaptation.md](../../docs/skill-trigger-design-and-adaptation.md)——移植到其他平台/语言或改动触发策略时先读该指南。

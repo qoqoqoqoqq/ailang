@@ -272,7 +272,7 @@ python experiments/export_telemetry.py -o my-metrics.json   # 导出后自行检
 ## 开发
 
 ```bash
-.venv/bin/python -m pytest tests/ -q          # 490 tests
+.venv/bin/python -m pytest tests/ -q          # 502 tests
 .venv/bin/python -m pytest tests/ -q --cov=ailang  # 18 模块
 ```
 

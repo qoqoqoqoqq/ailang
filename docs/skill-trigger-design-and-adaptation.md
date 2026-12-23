@@ -100,7 +100,7 @@ pushy 的触发（「不管用户怎么说」「熟悉的项目和小改动也�
 
 - **改 description 必须重跑盲测**（去标识、双评审员、同轮启动），达标门槛：正例 100%、反例 0 误触发。
 - **禁止未盲测删除触发短语**（v5 教训：删词导致「继续推进开发」类 prompt 回退）。
-- 仓库 `C:\wwwroot\skills\ailang` 是唯一事实源（git 跟踪）；运行时插件副本与之逐字节同步，改动永不反向回写仓库。
+- 仓库 `skills/ailang` 是唯一事实源（git 跟踪）；运行时插件副本与之逐字节同步，改动永不反向回写仓库。
 - 改 SKILL.md 后需重启宿主（DSH 对技能文件不热加载），新会话才加载新描述。
 
 ### 5.4 给 AI 的适配工作流
@@ -117,7 +117,7 @@ v11 的 92/92 盲测与真实路由基线并不矛盾，但两者的测量对象
 
 - **盲测（92/92）**：去标识评审员只看 description 文本、且被要求「不假设其他技能存在」，测的是文本覆盖度。
 - **真实路由基线**（`skills/ailang/evals/real-routing-baseline-v11.json`）：完整技能目录（含 `systematic-debugging` / `security-audit` / `subagent-driven-development` / `copywriting` 等竞争技能）下，46 题各 1 次有效运行，28 正例全部加载 `ailang`、18 反例 0 误触发（46/46；Q1 首次代理返回 null 后补跑确认）。方向说明 v11 描述没有触发缺陷，**继续堆描述迭代的边际收益很低**。
-- **新瓶颈：加载不等于使用**。真实项目探针（`C:\gotmp\tg-search`）中，一句「搜索逻辑是怎么工作的」确实加载了 `ailang`，但加载后没有执行 `status` / `parse`，直接转去 glob/grep；另一句「搜索接口偶尔返回空结果」被 `systematic-debugging` 接走。外部研究也支持「给了语义工具仍默认 grep」的现象（[LSP vs grep 测量研究](https://arxiv.org/html/2608.13568v1)：自由选择时语义工具使用率 0–6%，[结构索引因果消融](https://arxiv.org/html/2606.22417v1)：在多文件改动上才有统计显著的解决率收益）。
+- **新瓶颈：加载不等于使用**。真实项目探针（本地 `tg-search` 仓库）中，一句「搜索逻辑是怎么工作的」确实加载了 `ailang`，但加载后没有执行 `status` / `parse`，直接转去 glob/grep；另一句「搜索接口偶尔返回空结果」被 `systematic-debugging` 接走。外部研究也支持「给了语义工具仍默认 grep」的现象（[LSP vs grep 测量研究](https://arxiv.org/html/2608.13568v1)：自由选择时语义工具使用率 0–6%，[结构索引因果消融](https://arxiv.org/html/2606.22417v1)：在多文件改动上才有统计显著的解决率收益）。
 
 因此本轮不改动已 46/46 验证的 v11 描述，而改进入口与输出：
 

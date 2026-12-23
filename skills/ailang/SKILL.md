@@ -1,7 +1,7 @@
 ---
 name: ailang
 license: MITNC-1.0
-compatibility: Requires the ailang kernel running locally (HTTP, default http://127.0.0.1:8765) and Python 3.10+ for the stdlib-only CLI wrapper.
+compatibility: Requires the ailang kernel running locally (HTTP, default http://127.0.0.1:8765) and Python 3.11+ for the stdlib-only CLI wrapper.
 metadata:
   version: "0.9.0"
   locale: zh-CN-platform-adapted
